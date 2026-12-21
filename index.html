@@ -1,0 +1,3018 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>语音指标查询工具</title>
+<style>
+  :root{
+    --bg:#f4f6f9; --card:#ffffff; --line:#e3e8ef; --text:#1f2937; --muted:#6b7280;
+    --accent:#2563eb; --accent-dark:#1d4ed8; --danger:#dc2626; --ok:#15803d; --warn:#b45309;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:"Microsoft YaHei","PingFang SC","Segoe UI",Arial,sans-serif;
+    font-size:14px; line-height:1.5;
+  }
+  header{
+    display:flex; align-items:center; gap:14px; flex-wrap:wrap;
+    padding:14px 22px; background:#0f172a; color:#fff;
+  }
+  header h1{font-size:17px; font-weight:600; margin:0;}
+  header .sub{font-size:12px; color:#94a3b8;}
+  .badge{
+    margin-left:12px; display:inline-flex; align-items:center; gap:6px;
+    font-size:12px; padding:4px 10px; border-radius:999px; background:rgba(255,255,255,.12);
+  }
+  .dot{width:8px; height:8px; border-radius:50%; background:#94a3b8;}
+  .dot.ok{background:#22c55e;} .dot.bad{background:#ef4444;}
+  main{padding:18px 22px 40px; max-width:1800px; margin:0 auto;}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:10px; box-shadow:0 1px 2px rgba(16,24,40,.04);}
+  .card + .card{margin-top:16px;}
+  .card-head{padding:12px 16px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:12px; flex-wrap:wrap;}
+  .card-body{padding:16px;}
+  .tabs{display:flex; gap:6px; padding:0; margin-left:auto; flex-wrap:wrap;}
+  .tab{
+    padding:7px 14px; border:1px solid rgba(255,255,255,.22); border-radius:7px;
+    background:rgba(255,255,255,.06); cursor:pointer; font-size:13.5px; color:#cbd5e1; user-select:none;
+    transition:background .15s, color .15s, border-color .15s;
+  }
+  .tab:hover{background:rgba(255,255,255,.14); color:#fff;}
+  .tab.active{background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600;}
+  .grid{display:flex; flex-wrap:wrap; gap:12px 16px; align-items:flex-end;}
+  .field{display:flex; flex-direction:column; gap:5px; min-width:150px;}
+  .field.wide{flex:1 1 340px;}
+  .picker-row{display:flex; gap:8px; align-items:center;}
+  .picker-row input[type=text], .picker-row textarea{flex:1; min-width:0;}
+  .picker-row button{white-space:nowrap;}
+  .field > span{font-size:12px; color:var(--muted);}
+  input[type=date], input[type=number], select, textarea, input[type=text]{
+    padding:7px 9px; border:1px solid #cfd8e3; border-radius:6px; font-size:13px;
+    font-family:inherit; background:#fff; color:var(--text); outline:none;
+  }
+  input:focus, select:focus, textarea:focus{border-color:var(--accent); box-shadow:0 0 0 3px rgba(37,99,235,.12);}
+  textarea{resize:vertical; line-height:1.45;}
+  .hint{font-size:12px; color:var(--muted);}
+  .actions{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:16px; padding-top:14px; border-top:1px dashed var(--line);}
+  .actions > button{flex:0 0 auto;}
+  button{
+    padding:8px 16px; border-radius:6px; border:1px solid var(--accent); background:var(--accent);
+    color:#fff; font-size:13.5px; cursor:pointer; font-family:inherit;
+  }
+  button.ghost{background:#fff; color:var(--accent);}
+  /* 导出按钮：点击后弹出 csv / xlsx 格式选择 */
+  .exp-dd{position:relative; display:flex; flex:0 0 auto;}
+  .exp-menu{
+    position:absolute; top:calc(100% + 4px); left:0; z-index:70; min-width:150px;
+    display:flex; flex-direction:column; gap:2px; padding:4px;
+    background:#fff; border:1px solid var(--line); border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,.12);
+  }
+  .exp-menu.hidden{display:none;}
+  .exp-menu button{white-space:nowrap; text-align:left; border-color:transparent; background:transparent; color:var(--text); padding:7px 10px; font-size:13px; border-radius:5px;}
+  .exp-menu button:hover:not(:disabled){background:#eff6ff; color:var(--accent);}
+  button:hover:not(:disabled){filter:brightness(.95);}
+  button:disabled{opacity:.5; cursor:not-allowed;}
+  .preset-desc{margin-top:12px; font-size:12.5px; color:var(--muted); background:#f8fafc; border-left:3px solid var(--accent); padding:8px 12px; border-radius:0 6px 6px 0;}
+  .cols{display:flex; gap:0; flex-wrap:nowrap; margin-top:12px; align-items:stretch;}
+  .chips{display:flex; gap:6px; flex-wrap:wrap;}
+  .chip{font-size:12px; background:#eef2ff; color:#3730a3; border-radius:999px; padding:3px 10px;}
+  .col-box{flex:none; border:1px solid var(--line); border-radius:8px; display:flex; flex-direction:column; overflow:hidden; min-width:120px;}
+  .col-box-head{padding:8px 10px; border-bottom:1px solid var(--line); background:#f8fafc; display:flex; gap:8px; align-items:center;}
+  .col-box-head input{flex:1;}
+  /* 左右分栏可拖拽分隔条 */
+  .col-split{
+    width:8px; margin:0 2px; cursor:col-resize; background:transparent;
+    border-radius:3px; position:relative; transition:background .15s; flex:none;
+  }
+  .col-split::after{
+    content:''; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+    width:3px; height:40px; border-radius:2px; background:#cbd5e1; opacity:.4; transition:opacity .15s,height .15s;
+  }
+  .col-split:hover, .col-split.active{background:#dbeafe;}
+  .col-split:hover::after, .col-split.active::after{opacity:.9; background:#3b82f6; height:60px;}
+  body.cols-resizing, body.cols-resizing *{cursor:col-resize !important; user-select:none !important;}
+  /* 上下分栏可拖拽分隔条 */
+  /* 自由组合面板：宽高随窗口自适应，窗口过矮时改为整页滚动，避免内部被压扁 */
+  #composePanel{
+    height:clamp(380px, calc(100vh - 170px), 1200px);
+    display:flex; flex-direction:column; overflow:hidden;
+  }
+  #composePanel .preset-desc{flex:none;}
+  #cmpTop{flex:1 1 auto; display:flex; flex-direction:column; overflow:auto; min-height:140px;}
+  #cmpTop > .grid, #cmpTop > .preset-desc, #cmpTop > .actions{flex:none;}
+  #cmpBottom{flex:1 1 auto; display:flex; flex-direction:column; overflow:auto; min-height:110px; padding-top:6px;}
+  /* 指标库 / 已选指标：撑满剩余高度，随窗口高度伸缩 */
+  #cmpCols{flex:1 1 auto; min-height:180px; transition:max-height .28s ease;}
+  #cmpColLeft .col-list, #cmpColRight .col-list{max-height:none; flex:1 1 auto; min-height:90px;}
+  /* 点击「立即预览」后收起指标库区域，把高度让给下方预览结果 */
+  #cmpTop.cmp-cols-collapsed{flex:0 0 auto;}
+  #cmpCols.collapsed{flex:0 0 42px !important; max-height:42px !important; min-height:42px !important; overflow:hidden; cursor:pointer;}
+  #cmpCols.collapsed > .col-box, #cmpCols.collapsed > .col-split{opacity:0; pointer-events:none;}
+  #cmpCols.collapsed::after{
+    content:'指标库 / 已选指标 已收起，点此展开';
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    font-size:12.5px; color:var(--muted); background:#f8fafc;
+    border:1px dashed var(--line); border-radius:8px;
+  }
+  #cmpCols{position:relative;}
+  /* 预览结果区随高度伸缩 */
+  #cmpPreviewBox:not(.hidden){display:flex; flex-direction:column; flex:1 1 auto; min-height:0;}
+  #cmpPreviewBox > .status, #cmpPreviewBox > details{flex:none;}
+  #cmpPreviewBox .table-wrap{flex:1 1 auto; min-height:120px; max-height:none;}
+  .row-split{
+    height:14px; margin:0; cursor:row-resize; background:#f1f5f9;
+    border-top:1px solid #e2e8f0; border-bottom:1px solid #e2e8f0;
+    position:relative; transition:background .15s; flex:0 0 14px;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .row-split .grip{
+    width:56px; height:4px; border-radius:2px; background:#cbd5e1;
+    pointer-events:none; transition:background .15s,width .15s;
+  }
+  .row-split:hover, .row-split.active{background:#dbeafe;}
+  .row-split:hover .grip, .row-split.active .grip{background:#3b82f6; width:90px;}
+  body.rows-resizing, body.rows-resizing *{cursor:row-resize !important; user-select:none !important;}
+  .col-list{max-height:220px; overflow:auto; padding:6px 10px; font-size:12.5px;}
+  .col-list label{display:flex; gap:6px; align-items:center; padding:2px 0; cursor:pointer;}
+  .col-list label:hover{background:#f8fafc;}
+  /* 指标库分组标题：可点击折叠/展开该组 */
+  .lib-group-head{display:flex; align-items:center; gap:4px; cursor:pointer; user-select:none; padding:6px 0 4px;}
+  .lib-group-head:hover{color:var(--accent);}
+  .lib-group-head .lib-caret{display:inline-block; width:10px; text-align:center; font-size:10px; color:var(--muted);}
+  .alert{padding:10px 14px; border-radius:8px; font-size:13px; margin-bottom:12px;}
+  .alert.error{background:#fef2f2; border:1px solid #fecaca; color:#991b1b;}
+  .alert.warn{background:#fffbeb; border:1px solid #fde68a; color:var(--warn);}
+  .status{font-size:12.5px; color:var(--muted);}
+  .status b{color:var(--text);}
+  .table-wrap{overflow:auto; max-height:62vh; border:1px solid var(--line); border-radius:8px; background:#fff;}
+  table{border-collapse:separate; border-spacing:0; font-size:12.5px; white-space:nowrap;}
+  th, td{padding:6px 10px; border-bottom:1px solid #eef2f7; border-right:1px solid #f1f5f9; text-align:right;}
+  th{position:sticky; top:0; z-index:3; background:#f1f5f9; font-weight:600; color:#334155; text-align:right;}
+  tbody tr:nth-child(even){background:#fbfdff;}
+  tbody tr:hover{background:#eff6ff;}
+  th:first-child, td:first-child{position:sticky; left:0; background:#f8fafc; text-align:left; z-index:2;}
+  th:first-child{z-index:4; background:#eef2f7;}
+  tbody tr:hover td:first-child{background:#e7effc;}
+  /* 预览结果：锁住维度列（横向滚动时维度列始终可见） */
+  #cmpPreviewTable td.dim-lock{position:sticky; z-index:2; background:#fff;}
+  #cmpPreviewTable th.dim-lock{position:sticky; z-index:7; background:#eef2f7;}
+  #cmpPreviewTable tbody tr:nth-child(even) td.dim-lock{background:#fbfdff;}
+  #cmpPreviewTable tbody tr:hover td.dim-lock{background:#eff6ff;}
+  #cmpPreviewTable .dim-last{box-shadow:4px 0 8px -6px rgba(15,23,42,.45);}
+  /* 预览表：拖动表头右边缘调整列宽 */
+  #cmpPreviewTable th .col-resizer{
+    position:absolute; top:0; right:-3px; width:6px; height:100%; cursor:col-resize; z-index:8;
+  }
+  #cmpPreviewTable th .col-resizer:hover{background:rgba(59,130,246,.3);}
+  #cmpPreviewTable.col-fixed th, #cmpPreviewTable.col-fixed td{
+    white-space:normal; word-break:break-word; overflow-wrap:anywhere;
+  }
+  body.col-resizing, body.col-resizing *{cursor:col-resize !important; user-select:none !important;}
+  /* 预览结果区：单击某一行，仅该行切换深色显示（即时生效、无过渡；只改配色不改尺寸布局）
+     放在原表格/锁列样式之后并覆盖各列（含维度锁列）背景，保证整行颜色一致 */
+  #cmpPreviewTable tbody tr{cursor:pointer;}
+  #cmpPreviewTable tbody tr.row-dark,
+  #cmpPreviewTable tbody tr.row-dark:nth-child(even){background:#cbd5e1;}
+  #cmpPreviewTable tbody tr.row-dark td,
+  #cmpPreviewTable tbody tr.row-dark td:first-child,
+  #cmpPreviewTable tbody tr.row-dark td.dim-lock{background:#cbd5e1; color:#0f172a; border-color:#94a3b8;}
+  #cmpPreviewTable tbody tr.row-dark:hover,
+  #cmpPreviewTable tbody tr.row-dark:hover td,
+  #cmpPreviewTable tbody tr.row-dark:hover td:first-child,
+  #cmpPreviewTable tbody tr.row-dark:hover td.dim-lock{background:#b8c5d4; color:#0f172a;}
+  .empty{padding:48px 16px; text-align:center; color:var(--muted); font-size:13px;}
+  .overlay{
+    position:fixed; inset:0; background:rgba(15,23,42,.28); display:none;
+    z-index:99;
+  }
+  .overlay.show{display:block;}
+  .overlay-box{
+    position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+    background:#fff; padding:22px 30px; border-radius:10px; text-align:center;
+    box-shadow:0 10px 30px rgba(15,23,42,.18); min-width:210px;
+  }
+  /* 可拖动 / 调大小的对话框 */
+  .overlay-box.draggable{
+    min-width:320px; min-height:200px;
+    /* transform 在拖动时会被 inline style 覆盖 */
+  }
+  .overlay-box.draggable.dragging{transform:none;}
+  .overlay-box.draggable.resizing{transform:none;}
+  .drg-handle{cursor:move; user-select:none;}
+  .resize-handle{
+    position:absolute; right:2px; bottom:2px; width:14px; height:14px;
+    cursor:nwse-resize; z-index:10;
+    background:linear-gradient(135deg, transparent 50%, #cbd5e1 50%, #cbd5e1 60%, transparent 60%, transparent 70%, #cbd5e1 70%, #cbd5e1 80%, transparent 80%);
+    border-bottom-right-radius:8px; opacity:.5;
+  }
+  .resize-handle:hover{opacity:.9;}
+  body.dragging-el, body.dragging-el *{cursor:move !important; user-select:none !important;}
+  body.resizing-el, body.resizing-el *{cursor:nwse-resize !important; user-select:none !important;}
+  .spinner{
+    width:30px; height:30px; margin:0 auto 12px; border:3px solid #dbeafe;
+    border-top-color:var(--accent); border-radius:50%; animation:spin .8s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .hidden{display:none !important;}
+  .sel-item{display:flex; gap:6px; align-items:center; padding:5px 4px; border-bottom:1px dashed #eef2f7; cursor:move; background:#fff;}
+  .sel-item.drag-over{border-top:2px solid var(--accent);}
+  .sel-item .grow{flex:1; font-size:12.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .sel-item .nm{flex:1 1 auto; min-width:0; font-size:12.5px; white-space:normal; line-height:1.32; max-height:2.64em; overflow:hidden;}
+  .sel-item input.fml{flex:1 1 200px; min-width:140px; width:auto; font-family:ui-monospace,Consolas,monospace; font-size:11.5px; color:#334155;}
+  .sel-item input.fml[readonly]{background:#f8fafc; color:#94a3b8; cursor:default;}
+  .sel-item input[type=text]{width:58px; padding:3px 6px; font-size:12px;}
+  .sel-item button{flex:0 0 auto; padding:2px 6px; font-size:12px; border-radius:4px; background:#fff; color:var(--accent);}
+  /* 每行聚合函数选择器 */
+  .sel-item .item-agg{flex:0 0 auto; width:64px; padding:2px 3px; font-size:11.5px; border:1px solid var(--line); border-radius:4px; background:#fff; color:var(--text);}
+  .sel-item .item-agg:disabled{background:#f1f5f9; color:#94a3b8; cursor:not-allowed;}
+  .sel-item .nm .tbl{color:var(--muted); font-size:11px;}
+  /* 行内数字设置（如：立即预览旁的「显示行数」） */
+  .inline-num{display:flex; align-items:center; gap:5px; flex:0 0 auto; font-size:12px; color:var(--muted);}
+  .inline-num input{width:66px; padding:5px 6px; font-size:12.5px; text-align:center;}
+  .lib-item{display:flex; gap:6px; align-items:center; padding:2px 0;}
+  .tag{font-size:10.5px; border-radius:3px; padding:0 4px; background:#eef2ff; color:#3730a3;}
+  .tag.custom{background:#fff7ed; color:#b45309;}
+  .chip-btn{cursor:pointer; border:1px solid var(--line); background:#fff; color:var(--text);}
+  .chip-btn:hover{border-color:var(--accent); color:var(--accent);}
+  .seg{display:inline-flex; border:1px solid #cfd8e3; border-radius:6px; overflow:hidden; background:#fff;}
+  .seg button{padding:6px 14px; border:none; background:#fff; color:var(--muted); border-radius:0; font-size:13px; cursor:pointer;}
+  .seg button.on{background:var(--accent); color:#fff;}
+  /* 自由组合顶部条件行：各控件统一高度，保证横向对齐 */
+  #cmpTop > .grid:first-of-type .seg,
+  #cmpTop > .grid:first-of-type .dd-trigger,
+  #cmpTop > .grid:first-of-type select,
+  #cmpTop > .grid:first-of-type input,
+  #cmpTop > .grid:first-of-type .picker-row button{
+    height:34px; box-sizing:border-box;
+  }
+  #cmpTop > .grid:first-of-type .seg button{
+    padding-top:0; padding-bottom:0; display:inline-flex; align-items:center; height:100%;
+  }
+  #cmpTop > .grid:first-of-type .dd-trigger{padding-top:0; padding-bottom:0;}
+  #cmpTop > .grid:first-of-type select,
+  #cmpTop > .grid:first-of-type input{padding-top:0; padding-bottom:0;}
+  #cmpTop > .grid:first-of-type .picker-row button{padding-top:0; padding-bottom:0; display:inline-flex; align-items:center;}
+  /* 公式弹窗里的小数位分段按钮：更紧凑 */
+  .fb-seg button{padding:5px 9px; font-size:12px;}
+  .chips label.chip{cursor:pointer; user-select:none; display:inline-flex; align-items:center;}
+  .chips label.chip input{margin-right:4px; vertical-align:middle;}
+  .picker-panel{min-width:560px; max-width:82vw; text-align:left; padding:16px 18px;}
+  .picker-head{display:flex; gap:10px; align-items:center; margin-bottom:10px; flex-wrap:wrap;}
+  .picker-head input{flex:1; min-width:180px;}
+  .picker-actions{display:flex; gap:8px; align-items:center; margin-bottom:8px; flex-wrap:wrap;}
+  .picker-list{max-height:46vh; overflow:auto; border:1px solid var(--line); border-radius:6px; padding:6px; display:flex; flex-direction:column; gap:2px;}
+  .picker-list label{display:flex; gap:6px; align-items:center; padding:3px 6px; border-radius:4px; cursor:pointer; font-size:12.5px;}
+  .picker-list label:hover{background:#f8fafc;}
+  .picker-foot{display:flex; justify-content:flex-end; gap:10px; margin-top:12px;}
+  /* 可视化组合公式面板 */
+  .fb-panel{min-width:640px; max-width:90vw;}
+  .fb-rows{max-height:42vh; overflow:auto; border:1px solid var(--line); border-radius:6px; padding:8px; display:flex; flex-direction:column; gap:6px;}
+  .fb-row{display:flex; gap:6px; align-items:center;}
+  .fb-row select{padding:4px 6px; font-size:12px; border-radius:4px; border:1px solid var(--line); background:#fff;}
+  .fb-row .fb-agg{width:86px; flex-shrink:0;}
+  .fb-row .fb-op{width:58px; flex-shrink:0;}
+  .fb-row .fb-del{padding:2px 8px; font-size:12px;}
+  /* 指标下拉：外观同原生下拉，展开后顶部带搜索框 */
+  .fb-combo{flex:1; min-width:160px; position:relative;}
+  .fb-pick{
+    display:flex; align-items:center; gap:6px; width:100%; padding:4px 6px; font-size:12px; text-align:left;
+    border:1px solid var(--line); border-radius:4px; background:#fff; color:var(--text); cursor:pointer;
+  }
+  .fb-pick .fb-pick-label{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .fb-pick .caret{color:var(--muted); font-size:11px;}
+  .fb-pop{
+    position:fixed; z-index:1000; display:flex; flex-direction:column; overflow:hidden;
+    background:#fff; border:1px solid var(--line); border-radius:6px; box-shadow:0 8px 24px rgba(15,23,42,.16);
+  }
+  .fb-pop.hidden{display:none;}
+  #fbTableSel{
+    height:26px; max-width:280px; padding:0 6px; font-size:12px; cursor:pointer;
+    border:1px solid var(--line); border-radius:6px; background:#fff; color:var(--text);
+  }
+  .fb-pop input{width:100%; padding:6px 8px; font-size:12px; border:0; border-bottom:1px solid var(--line); border-radius:0; outline:none;}
+  .fb-pop-list{max-height:220px; overflow:auto;}
+  .fb-pop-list button{
+    display:block; width:100%; text-align:left; padding:5px 8px; font-size:12px; border:0; border-radius:0;
+    background:#fff; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .fb-pop-list button:hover, .fb-pop-list button.active{background:#eff6ff; color:var(--accent);}
+  .fb-pop-list .hint{display:block; padding:6px 8px;}
+  .fb-actions{display:flex; gap:12px; align-items:flex-end; margin-top:10px; flex-wrap:wrap;}
+  .fb-actions .field{margin:0;}
+  .fb-actions .field span{font-size:11px;}
+  .fb-preview{margin-top:10px; padding:8px 10px; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:6px;}
+  .fb-preview code{font-family:ui-monospace,Consolas,monospace; font-size:12px; color:#0f172a; word-break:break-all; display:block; margin-top:3px;}
+  .fb-preview textarea{
+    width:100%; margin-top:5px; padding:6px 8px; min-height:54px; resize:vertical;
+    font-family:ui-monospace,Consolas,monospace; font-size:12px; color:#0f172a;
+    border:1px solid var(--line); border-radius:6px; background:#fff; line-height:1.5;
+  }
+  /* 已选指标行：自定义指标的公式摘要 + 组合按钮 */
+  .sel-item .fml-custom{flex:0 0 120px; min-width:0; display:flex; gap:4px; align-items:center; border:1px solid var(--line); border-radius:4px; padding:2px 4px; background:#f8fafc;}
+  .sel-item .fml-custom .fml-sum{flex:1; min-width:0; font-family:ui-monospace,Consolas,monospace; font-size:11px; color:#475569; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:right;}
+  .sel-item .fml-custom button{padding:1px 7px; font-size:11px; flex-shrink:0;}
+  /* 指标库自定义指标行的「编辑/删除」按钮：与右侧已选指标行按钮尺寸一致 */
+  .lib-custom-row button{flex:0 0 auto; padding:1px 7px; font-size:11px; border-radius:4px; line-height:normal;}
+  /* 已保存方案：配置行内下拉 */
+  .tpl-dd{position:relative;}
+  .tpl-dd > summary{
+    list-style:none; cursor:pointer; display:flex; align-items:center; justify-content:space-between;
+    gap:8px; padding:7px 10px; border:1px solid var(--line); border-radius:6px;
+    background:#fff; font-size:13px; color:var(--text); white-space:nowrap;
+  }
+  .tpl-dd > summary::-webkit-details-marker{display:none;}
+  .tpl-dd > summary:hover, .tpl-dd[open] > summary{border-color:var(--accent);}
+  .tpl-dd > summary .caret{font-size:10px; color:var(--muted);}
+  .tpl-dd .tpl-panel{
+    position:absolute; top:calc(100% + 4px); right:0; z-index:70;
+    min-width:320px; max-width:480px; max-height:320px; overflow:auto;
+    background:#fff; border:1px solid var(--line); border-radius:8px;
+    box-shadow:0 8px 24px rgba(0,0,0,.12); padding:10px;
+  }
+  .tpl-row{display:flex; align-items:center; gap:6px; padding:4px 2px; border-bottom:1px dashed #eef2f7; width:100%; box-sizing:border-box;}
+  /* 方案列表：每个方案独占一行 */
+  .tpl-panel .chips{display:flex; flex-direction:column; flex-wrap:nowrap; gap:0;}
+  .tpl-row:last-child{border-bottom:0;}
+  .tpl-row .tpl-name{flex:1; min-width:0; font-size:12.5px; color:#1d4ed8; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .tpl-row .tpl-name:hover{text-decoration:underline;}
+  .tpl-row button{flex:0 0 auto; padding:1px 8px; font-size:11px;}
+  /* 下拉多选 */
+  .dd{position:relative; display:inline-block; width:100%;}
+  .dd-trigger{width:100%; display:flex; justify-content:space-between; align-items:center; gap:8px; padding:7px 10px; border:1px solid var(--line); border-radius:6px; background:#fff; cursor:pointer; text-align:left; font-size:13px; color:var(--text);}
+  .dd-trigger:hover{border-color:var(--accent);}
+  .dd-trigger .dd-label{flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .dd-caret{color:var(--muted); font-size:11px; flex-shrink:0;}
+  .dd-panel{position:absolute; z-index:60; top:calc(100% + 4px); left:0; right:0; background:#fff; border:1px solid var(--line); border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,.12); padding:8px;}
+  .dd-panel.hidden{display:none;}
+  .dd-head{display:flex; gap:6px; align-items:center; margin-bottom:6px;}
+  .dd-head input{flex:1; min-width:0; padding:5px 8px; border:1px solid var(--line); border-radius:5px; font-size:12.5px;}
+  .dd-list{max-height:280px; overflow:auto; display:flex; flex-direction:column; gap:2px;}
+  .dd-list label.chip{display:flex; align-items:center; gap:6px; padding:4px 6px; border-radius:5px; cursor:pointer; white-space:nowrap;}
+  .dd-list label.chip:hover{background:#f5f8fc;}
+  .dd-foot{margin-top:6px; padding-top:6px; border-top:1px dashed var(--line); display:flex; justify-content:space-between; align-items:center;}
+  details > summary{cursor:pointer; font-size:12.5px; color:var(--muted);}
+  details[open] > summary{color:var(--text);}
+  /* ========== 自适应：窄窗口时指标两栏改为上下堆叠、表单自动折行 ========== */
+  @media (max-width: 1180px){
+    #cmpTop .grid .field{min-width:0 !important; flex:1 1 200px;}
+    #cmpTop .grid .field.wide{flex:1 1 100%;}
+    #cmpTop .actions{flex-wrap:wrap !important;}
+    #cmpTop .actions .hint{flex:1 1 100%; white-space:normal !important;}
+  }
+  @media (max-width: 860px){
+    #cmpCols{flex-wrap:wrap;}
+    #cmpColLeft, #cmpColRight{width:100% !important;}
+    #cmpColLeft{margin-bottom:10px;}
+    .col-split{display:none;}
+    #cmpColLeft .col-list, #cmpColRight .col-list{flex:0 0 220px; height:220px; min-height:0;}
+  }
+  @media (max-width: 720px){
+    main{padding:12px 10px 24px;}
+    .card-body{padding:12px;}
+    #cmpTop .grid .field{flex:1 1 100%;}
+    .tab{padding:6px 10px; font-size:12.5px;}
+  }
+  /* 窗口过矮：面板改为内容高度，整页滚动，避免内部区域被压扁 */
+  @media (max-height: 700px){
+    #composePanel{height:auto; min-height:0;}
+    #cmpTop{overflow:visible;}
+    #cmpCols{min-height:0;}
+    #cmpColLeft .col-list, #cmpColRight .col-list{flex:0 0 200px; height:200px; min-height:0;}
+    #cmpPreviewBox .table-wrap{flex:0 0 auto; max-height:42vh;}
+    /* 指标库收起时，预览表自动拉高占满腾出的空间 */
+    #cmpTop.cmp-cols-collapsed ~ #cmpBottom .table-wrap{max-height:72vh;}
+  }
+  /* 自由组合：面板自适应满屏（占满视口剩余宽高，随窗口尺寸伸缩） */
+  body.mode-compose{height:100vh; display:flex; flex-direction:column; overflow:hidden;}
+  body.mode-compose header{flex:none;}
+  body.mode-compose main{flex:1 1 auto; min-height:0; width:100%; max-width:none; padding:10px 12px 12px; display:flex; flex-direction:column;}
+  body.mode-compose #bootAlert{flex:none;}
+  body.mode-compose main > .card:not(.hidden){flex:1 1 auto; min-height:0; display:flex; flex-direction:column;}
+  body.mode-compose main > .card > .card-body{flex:1 1 auto; min-height:0; display:flex; flex-direction:column;}
+  body.mode-compose #composePanel{flex:1 1 auto; height:auto; min-height:0;}
+  body.mode-compose #cmpTop{overflow:auto;}
+  body.mode-compose #cmpPreviewBox .table-wrap,
+  body.mode-compose #cmpTop.cmp-cols-collapsed ~ #cmpBottom .table-wrap{flex:1 1 auto; max-height:none;}
+</style>
+</head>
+<body>
+<header>
+  <h1>语音指标查询工具</h1>
+  <span class="sub">内部自用 · 数据来源于 MySQL「语音」库</span>
+  <div class="tabs">
+    <div class="tab" data-mode="import">数据入库</div>
+    <div class="tab active" data-mode="preset">预设报表</div>
+    <div class="tab" data-mode="table">明细查询</div>
+    <div class="tab" data-mode="compose">自由组合</div>
+  </div>
+  <span class="badge"><span class="dot" id="dbDot"></span><span id="dbText">连接中…</span></span>
+</header>
+
+<main>
+  <div id="bootAlert" class="alert warn hidden"></div>
+
+  <section class="card">
+    <div class="card-body">
+      <!-- 预设报表 -->
+      <div id="presetPanel">
+        <div class="preset-desc" id="presetDesc">加载中…</div>
+        <div class="grid" style="margin-top:14px;">
+          <label class="field" style="flex:0 1 180px;"><span>报表</span><select id="presetSelect"></select></label>
+          <!-- display:contents 让动态字段与「报表」下拉排在同一行 -->
+          <div class="grid" id="presetFields" style="display:contents;"></div>
+        </div>
+      </div>
+
+      <!-- 明细查询 -->
+      <div id="tablePanel" class="hidden">
+        <div class="grid">
+          <label class="field wide"><span>数据表</span><select id="tableSelect"></select></label>
+          <label class="field hidden" id="tDateField"><span>开始日期</span><input type="date" id="tStart"></label>
+          <label class="field hidden" id="tDateField2"><span>结束日期</span><input type="date" id="tEnd"></label>
+          <label class="field hidden" id="tCityField"><span>地市</span><select id="tCity"><option value="">全部</option></select></label>
+        </div>
+        <div class="cols">
+          <div class="col-box">
+            <div class="col-box-head">
+              <input type="text" id="colSearch" placeholder="搜索指标列（如 掉话 / RTP / 接通）" />
+              <button class="ghost" type="button" id="btnClearCols">清空</button>
+            </div>
+            <div class="col-list" id="colList"><div class="hint" style="padding:6px;">请选择数据表</div></div>
+          </div>
+          <div class="col-box" style="flex:1 1 240px;">
+            <div class="col-box-head"><span class="hint">已选指标列 <b id="colCount">0</b> 个</span></div>
+            <div class="col-list" id="colSelected"><div class="hint" style="padding:6px;">核心列会自动带出</div></div>
+          </div>
+        </div>
+        <div class="grid" style="margin-top:12px;">
+          <label class="field wide hidden" id="tIdsField"><span>小区ID（留空=该范围内全部小区，支持多行/逗号分隔）</span>
+            <div class="picker-row">
+              <textarea id="tIds" rows="2" placeholder="纯数字，或 CGI 形式 460-00-12615753-2"></textarea>
+              <button type="button" class="ghost" id="btnTablePickCells">选择小区…</button>
+            </div>
+          </label>
+          <div class="chips" id="coreChips"></div>
+        </div>
+      </div>
+
+      <!-- 数据入库 -->
+      <div id="importPanel" class="hidden">
+        <div class="grid" id="impPickRow" style="align-items:center;">
+          <label class="field" style="flex:1 1 300px;"><span>CSV 所在文件夹（后端本机路径，默认本工具目录）</span>
+            <div class="picker-row">
+              <input type="text" id="impPath" placeholder="例如 D:\数据\202612" />
+              <button type="button" class="ghost" id="btnPickFolder">选择文件夹</button>
+            </div>
+          </label>
+          <div class="field" style="flex:1 1 260px;"><span>或直接选择 CSV 文件（可多选，选择了文件时以文件清单为准）</span>
+            <div class="picker-row">
+              <button type="button" class="ghost" id="btnPickFiles">选择文件</button>
+              <button type="button" class="ghost hidden" id="btnClearFiles">清空已选文件</button>
+              <span class="hint" id="pickStatus">尚未选择文件</span>
+            </div>
+          </div>
+          <label class="field" style="flex:0 0 auto;"><span>扫描方式</span>
+            <select id="impRecursive">
+              <option value="1">包含子文件夹</option>
+              <option value="0">仅当前文件夹</option>
+            </select>
+          </label>
+        </div>
+        <div class="chips" id="fileChips" style="margin-top:6px;"></div>
+        <div class="grid" style="margin-top:12px;">
+          <label class="field wide"><span>入库选项</span>
+            <span class="hint"><input type="checkbox" id="impOnlyNew" checked /> 只导入比库内最新日期更新的数据（原脚本逻辑）</span>
+            <span class="hint"><input type="checkbox" id="impUpdateDims" checked /> 入库后自动回填地市表的「日期 / 时 / 周 / 月」</span>
+          </label>
+        </div>
+        <div class="actions">
+          <button type="button" class="ghost" id="btnScan">扫描文件</button>
+          <button type="button" id="btnImport">开始入库</button>
+          <span class="hint">文件名需以表名开头，如 5gsaims业务地市指标分析_202612.csv（与“入库命令”一致）；系统选择框会弹在后端所在电脑上</span>
+        </div>
+
+        <div id="scanBox" class="hidden" style="margin-top:14px;">
+          <div class="status" id="scanStatus"></div>
+          <div class="table-wrap" style="max-height:28vh; margin-top:8px;">
+            <table id="scanTable"><thead></thead><tbody></tbody></table>
+          </div>
+        </div>
+
+        <div id="importBox" class="hidden" style="margin-top:14px;">
+          <div class="status" id="importStatus"></div>
+          <div class="table-wrap" style="max-height:34vh; margin-top:8px;">
+            <table id="importTable"><thead></thead><tbody></tbody></table>
+          </div>
+        </div>
+
+        <div style="margin-top:18px; padding-top:14px; border-top:1px dashed var(--line);">
+          <div class="grid">
+            <div class="field wide"><span>单独回填地市表维度列（UPDATE 日期 / 时 / 周 / 月，对应“1-地市数据更新内容表”）</span>
+              <div class="chips" id="dimTables"></div>
+            </div>
+            <label class="field"><span>只更新该日期之后（留空=全表）</span><input type="date" id="dimSince" /></label>
+          </div>
+          <div class="actions">
+            <button type="button" class="ghost" id="btnRefreshDims">回填维度列</button>
+            <span class="hint">「周」通过关联「周表」回填，需保证周表已覆盖对应日期</span>
+          </div>
+          <div class="status" id="dimStatus" style="margin-top:8px;"></div>
+        </div>
+      </div>
+
+      <!-- 自由组合 -->
+      <div id="composePanel" class="hidden">
+        <div id="cmpTop">
+        <div class="grid" style="align-items:flex-end;">
+          <label class="field"><span>数据级别</span>
+            <div class="seg" id="cmpLevel">
+              <button type="button" data-level="city" class="on">地市级</button>
+              <button type="button" data-level="cell">小区级</button>
+            </div>
+          </label>
+          <div class="field wide"><span>数据源表（可多选：多表按共同维度横向对齐）</span>
+            <div class="dd" id="tableDropdown">
+              <button type="button" class="dd-trigger" id="tableDdBtn">
+                <span class="dd-label" id="tableDdLabel">加载中…</span>
+                <span class="dd-caret">▾</span>
+              </button>
+              <div class="dd-panel hidden" id="tableDdPanel">
+                <div class="dd-head">
+                  <input type="text" id="tableDdSearch" placeholder="搜索数据源…" />
+                  <button type="button" class="ghost" id="btnTableAll" style="padding:3px 10px;">全选同级</button>
+                  <button type="button" class="ghost" id="btnTableNone" style="padding:3px 10px;">清空</button>
+                </div>
+                <div class="dd-list" id="cmpTableList"></div>
+                <div class="dd-foot"><span class="hint" id="tableDdFoot">已选 1 张</span></div>
+              </div>
+            </div>
+          </div>
+          <label class="field" style="min-width:170px;"><span>汇总方式</span><select id="cmpRollup"></select></label>
+          <label class="field"><span>开始日期</span><input type="date" id="cmpStart" /></label>
+          <label class="field"><span>结束日期</span><input type="date" id="cmpEnd" /></label>
+          <!-- 对象范围：地市多选（两级通用，小区级时作为范围过滤） -->
+          <div class="field" id="cmpCityBox" style="min-width:260px;">
+            <span>地市范围（不选=全部）</span>
+            <div class="dd" id="cityDropdown">
+              <button type="button" class="dd-trigger" id="cityDdBtn">
+                <span class="dd-label" id="cityDdLabel">加载中…</span>
+                <span class="dd-caret">▾</span>
+              </button>
+              <div class="dd-panel hidden" id="cityDdPanel">
+                <div class="dd-head">
+                  <input type="text" id="cityDdSearch" placeholder="搜索地市…" />
+                  <button type="button" class="ghost" id="btnCityAll" style="padding:3px 10px;">全选</button>
+                  <button type="button" class="ghost" id="btnCityNone" style="padding:3px 10px;">清空</button>
+                </div>
+                <div class="dd-list" id="cmpCityChips"></div>
+                <div class="dd-foot"><span class="hint" id="cityDdFoot">已选 0 / 共 0</span></div>
+              </div>
+            </div>
+          </div>
+          <!-- 对象范围：小区选择（仅小区级显示） -->
+          <div class="field hidden" id="cmpCellBox" style="min-width:320px;">
+            <span>小区范围（留空=全部）</span>
+            <div class="picker-row">
+              <input type="text" id="cmpIds" placeholder="粘贴 ID，或点右侧从库里选" />
+              <button type="button" class="ghost" id="btnPickCells">选择小区…</button>
+            </div>
+            <span class="hint" id="cmpCellHint"></span>
+          </div>
+        </div>
+
+        <div class="grid" style="margin-top:12px;">
+          <div class="field" style="flex:0 1 auto; min-width:130px;"><span>维度列（分组依据；勾选任意项即切为「自定义」汇总）</span>
+            <div class="chips" id="cmpDims"></div>
+          </div>
+          <div class="actions" style="margin:0; padding:0; border-top:0; flex:1 1 300px; gap:8px; flex-wrap:nowrap; min-width:0;">
+            <button type="button" id="btnCmpPreview">立即预览</button>
+            <label class="inline-num" title="预览结果最多显示多少行（1-500）">
+              <span>显示行数</span>
+              <input type="number" id="cmpPreviewRows" value="20" min="1" max="500" step="10" />
+            </label>
+            <input type="text" id="cmpTplName" placeholder="方案名称" style="flex:0 0 130px; min-width:0;" />
+            <button type="button" class="ghost" id="btnCmpSave">保存为方案</button>
+            <span class="hint" id="cmpHint" style="flex:0 1 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">条件已变更，点击「立即预览」执行查询</span>
+            <!-- 导出：固定在预览这一行的最右侧 -->
+            <div class="exp-dd" id="cmpExportDd" style="margin-left:auto;">
+              <button type="button" class="ghost" id="btnCmpExport">导出</button>
+              <div class="exp-menu hidden" id="cmpExportMenu" style="left:auto; right:0;">
+                <button type="button" data-format="csv">导出 CSV（.csv）</button>
+                <button type="button" data-format="xlsx">导出 Excel（.xlsx）</button>
+              </div>
+            </div>
+          </div>
+          <!-- 已保存的组合方案（下拉面板） -->
+          <details id="tplBox" class="field tpl-dd" style="flex:0 0 auto; min-width:150px;">
+            <summary><span>已保存的组合方案（<b id="tplCount">0</b>）</span><span class="caret">▾</span></summary>
+            <div class="tpl-panel">
+              <div class="chips" id="tplList"></div>
+            </div>
+          </details>
+        </div>
+
+        <div class="cols" id="cmpCols">
+          <div class="col-box" id="cmpColLeft" style="width:55%;">
+            <div class="col-box-head">
+              <input type="text" id="cmpSearch" placeholder="搜索预设字段 / 自定义指标（勾选后在右侧选择聚合函数）" />
+            </div>
+            <div class="col-list" id="cmpLibrary"><div class="hint" style="padding:6px;">请选择数据源表</div></div>
+          </div>
+          <div class="col-split" id="colSplit" title="拖动调整面板宽度"></div>
+          <div class="col-box" id="cmpColRight" style="width:45%;">
+            <div class="col-box-head">
+              <span class="hint">已选指标（<b id="cmpCount">0</b> 个，可拖动排序）</span>
+              <button type="button" class="ghost" id="btnCmpClear">清空</button>
+              <button type="button" class="ghost" id="btnCmpCustom" title="自行组合公式新建一个自定义指标">自定义指标</button>
+            </div>
+            <div class="col-list" id="cmpSelected"><div class="hint" style="padding:6px;">从左侧勾选指标后会出现在这里</div></div>
+          </div>
+        </div>
+
+        </div><!-- /cmpTop -->
+
+        <div class="row-split" id="rowSplit" title="按住上下拖动，调整上下区域高度"><span class="grip"></span></div>
+
+        <div id="cmpBottom">
+        <div id="cmpPreviewBox" class="hidden">
+          <div class="status" id="cmpPreviewStatus"></div>
+          <div class="table-wrap" style="margin-top:8px;">
+            <table id="cmpPreviewTable"><thead></thead><tbody></tbody></table>
+          </div>
+          <details style="margin-top:8px;"><summary>查看生成的 SQL</summary>
+            <pre id="cmpSql" style="white-space:pre-wrap; word-break:break-all; font-size:12px; color:#475569;"></pre>
+          </details>
+        </div>
+
+        </div><!-- /cmpBottom -->
+      </div>
+
+      <div class="actions" id="queryActions">
+        <button type="button" id="btnQuery">查询</button>
+        <button type="button" class="ghost" id="btnCsv">导出 CSV</button>
+        <button type="button" class="ghost" id="btnXlsx">导出 Excel</button>
+        <label class="field" style="min-width:120px;"><span>返回行数上限</span>
+          <input type="number" id="rowLimit" value="1000" min="1" max="5000" step="100" />
+        </label>
+        <span class="hint">单次最多 5000 行；同一 IP 每分钟最多 20 次请求</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" id="resultCard">
+    <div class="card-head">
+      <span class="status" id="statusLine">尚未查询</span>
+    </div>
+    <div class="card-body">
+      <div id="errorBox" class="alert error hidden"></div>
+      <div id="emptyState" class="empty">输入查询条件后点击「查询」，结果会显示在这里</div>
+      <div class="table-wrap hidden" id="tableWrap"><table id="resultTable"><thead></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+</main>
+
+<div class="overlay" id="overlay">
+  <div class="overlay-box draggable">
+    <div class="drg-handle" style="cursor:move;">
+      <div class="spinner"></div>
+      <div id="overlayText">查询中，请稍候…</div>
+    </div>
+    <div class="resize-handle" title="拖动调整大小"></div>
+  </div>
+</div>
+
+<div class="overlay" id="cellPicker">
+  <div class="overlay-box picker-panel draggable">
+    <div class="picker-head drg-handle">
+      <b id="cellPickerTitle">选择小区</b>
+      <input type="text" id="cellPickerSearch" placeholder="搜索 ID（支持模糊匹配，多个用逗号/空格分隔）…" />
+      <span class="hint">已选 <b id="cellPickerSel">0</b> 个</span>
+    </div>
+    <div class="picker-actions">
+      <button type="button" class="ghost" id="cellPickerAll" style="padding:3px 10px;">全选</button>
+      <button type="button" class="ghost" id="cellPickerNone" style="padding:3px 10px;">清空</button>
+      <span class="hint" id="cellPickerStatus"></span>
+    </div>
+    <div class="picker-list" id="cellPickerList"></div>
+    <div class="picker-foot">
+      <button type="button" class="ghost" id="cellPickerCancel">取消</button>
+      <button type="button" id="cellPickerApply">确定</button>
+    </div>
+    <div class="resize-handle" title="拖动调整大小"></div>
+  </div>
+</div>
+
+<div class="overlay" id="formulaBuilder">
+  <div class="overlay-box picker-panel fb-panel draggable">
+    <div class="picker-head drg-handle">
+      <b id="fbTitle">组合指标公式</b>
+      <span class="hint" id="fbTableHint"></span>
+      <select id="fbTableSel" class="hidden" title="切换数据表（仅限数据源已选的表）"></select>
+      <span class="hint" style="margin-left:auto;">从当前数据表选指标 + 聚合方式，用运算符自由拼接</span>
+    </div>
+    <div id="fbError" class="alert error hidden" style="margin:0 0 10px; padding:8px 12px;"></div>
+    <div class="fb-rows" id="fbRows"></div>
+    <div class="fb-actions">
+      <button type="button" class="ghost" id="fbAdd">+ 添加指标</button>
+      <label class="field" style="min-width:240px; margin:0;"><span>尾部表达式（可选）</span>
+        <input type="text" id="fbTail" placeholder="如 * 100  或  - 1" />
+      </label>
+      <div class="field" style="min-width:200px; margin:0;"><span>小数位</span>
+        <!-- 用分段按钮替代原生下拉，点一下即生效，避免原生下拉弹层卡顿 -->
+        <div class="seg fb-seg" id="fbFormat">
+          <button type="button" data-v="raw">原值</button>
+          <button type="button" data-v="int">整数</button>
+          <button type="button" data-v="float2">两位</button>
+          <button type="button" data-v="float4" class="on">四位</button>
+        </div>
+      </div>
+      <label class="field hidden" id="fbNameWrap" style="min-width:220px; margin:0;"><span>自定义指标名称</span>
+        <input type="text" id="fbName" maxlength="60" placeholder="如：VoNR 掉话率" />
+      </label>
+    </div>
+    <div class="fb-preview">
+      <span class="hint">生成的计算逻辑（可直接编辑修改）：</span>
+      <textarea id="fbPreview" rows="2" spellcheck="false" placeholder="SUM(`字段`) * 100"></textarea>
+    </div>
+    <div class="picker-foot">
+      <button type="button" class="ghost" id="fbCancel">取消</button>
+      <button type="button" id="fbApply">确定</button>
+    </div>
+    <div class="resize-handle" title="拖动调整大小"></div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const state = { meta: null, mode: 'preset', columns: [], selected: new Map(), busy: false, pickedFiles: [], composeReady: false };
+
+/* ========== 通用：所有对话框可拖动 + 调大小 ========== */
+function enableDragResize(box){
+  const overlay = box.parentElement;
+  const handle = box.querySelector('.drg-handle') || box;
+  const resize = box.querySelector('.resize-handle');
+  const MIN_W = 220, MIN_H = 120;
+
+  // 给 box 标记 draggable（CSS 里用到）
+  box.classList.add('draggable');
+
+  // 从 transform 居中切换到绝对定位像素（首次交互时触发）
+  function snapToPixels(){
+    const r = box.getBoundingClientRect();
+    box.style.transform = 'none';
+    box.style.left = r.left + 'px';
+    box.style.top  = r.top  + 'px';
+    box.style.width = r.width + 'px';
+    box.style.height = r.height + 'px';
+  }
+
+  // --- 拖动 ---
+  handle.addEventListener('mousedown', function(e){
+    if (e.target.closest('input, select, textarea, button')) return;
+    snapToPixels();
+    const startX = e.clientX, startY = e.clientY;
+    const origLeft = parseFloat(box.style.left), origTop = parseFloat(box.style.top);
+    box.classList.add('dragging');
+    document.body.classList.add('dragging-el');
+
+    function onMove(ev){
+      const nx = origLeft + ev.clientX - startX;
+      const ny = origTop  + ev.clientY - startY;
+      box.style.left = Math.max(0, Math.min(window.innerWidth  - 40, nx)) + 'px';
+      box.style.top  = Math.max(0, Math.min(window.innerHeight - 40, ny)) + 'px';
+    }
+    function onUp(){
+      box.classList.remove('dragging');
+      document.body.classList.remove('dragging-el');
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+    }
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+    e.preventDefault();
+  });
+
+  // --- 调大小 ---
+  if (resize){
+    resize.addEventListener('mousedown', function(e){
+      snapToPixels();
+      const startX = e.clientX, startY = e.clientY;
+      const origW = parseFloat(box.style.width), origH = parseFloat(box.style.height);
+      box.classList.add('resizing');
+      document.body.classList.add('resizing-el');
+
+      function onMove(ev){
+        const nw = Math.max(MIN_W, origW + ev.clientX - startX);
+        const nh = Math.max(MIN_H, origH + ev.clientY - startY);
+        box.style.width  = Math.min(nw, window.innerWidth  - parseFloat(box.style.left) - 4) + 'px';
+        box.style.height = Math.min(nh, window.innerHeight - parseFloat(box.style.top)  - 4) + 'px';
+      }
+      function onUp(){
+        box.classList.remove('resizing');
+        document.body.classList.remove('resizing-el');
+        document.removeEventListener('mousemove', onMove);
+        document.removeEventListener('mouseup', onUp);
+      }
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('mouseup', onUp);
+      e.preventDefault();
+      e.stopPropagation();
+    });
+  }
+}
+// 为所有 .overlay-box 启用拖动（脚本在 body 末尾，元素已存在）
+try {
+  document.querySelectorAll('.overlay-box').forEach(enableDragResize);
+} catch (err) {
+  console.error('overlay 拖拽初始化失败', err);
+}
+
+// 左右分栏可拖拽分隔条
+(function(){
+  const split = $('colSplit');
+  const cols  = $('cmpCols');
+  const left  = $('cmpColLeft');
+  const right = $('cmpColRight');
+  if (!split || !cols || !left || !right) return;
+  const MIN_PCT = 15, MAX_PCT = 85;
+  split.addEventListener('mousedown', function(e){
+    e.preventDefault();
+    const containerRect = cols.getBoundingClientRect();
+    split.classList.add('active');
+    document.body.classList.add('cols-resizing');
+
+    function onMove(ev){
+      const dx = ev.clientX - containerRect.left;
+      let pct = (dx / containerRect.width) * 100;
+      pct = Math.max(MIN_PCT, Math.min(MAX_PCT, pct));
+      left.style.width  = pct.toFixed(2) + '%';
+      right.style.width = (100 - pct).toFixed(2) + '%';
+    }
+    function onUp(){
+      split.classList.remove('active');
+      document.body.classList.remove('cols-resizing');
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+    }
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  });
+})();
+
+// 已保存方案下拉：点击外部自动收起
+(function(){
+  document.addEventListener('click', function(e){
+    const box = $('tplBox');
+    if (box && box.open && !box.contains(e.target)) box.open = false;
+  });
+})();
+
+// 上下分栏可拖拽分隔条（document 事件委托，确保一定生效）
+(function(){
+  let dragging = false, startY = 0, startH = 0, totalH = 0, topRatio = null;
+  document.addEventListener('mousedown', function(e){
+    const el = e.target.closest ? e.target.closest('#rowSplit') : null;
+    if (!el) return;
+    const topArea = $('cmpTop'), botArea = $('cmpBottom'), panel = $('composePanel');
+    if (!topArea || !botArea || !panel) return;
+    e.preventDefault();
+    dragging = true;
+    startY = e.clientY;
+    startH = topArea.getBoundingClientRect().height;
+    totalH = panel.clientHeight;
+    el.classList.add('active');
+    document.body.classList.add('rows-resizing');
+  });
+  document.addEventListener('mousemove', function(e){
+    if (!dragging) return;
+    const topArea = $('cmpTop'), botArea = $('cmpBottom'), panel = $('composePanel');
+    if (!topArea || !botArea || !panel) return;
+    const splitH = 14;
+    const MIN_TOP = 120, MIN_BOT = 100;
+    let h = startH + (e.clientY - startY);
+    h = Math.max(MIN_TOP, Math.min(totalH - splitH - MIN_BOT, h));
+    topArea.style.flex = '0 0 auto';
+    topArea.style.height = h + 'px';
+    topArea.style.minHeight = '0';
+    topArea.style.overflow = 'auto';
+    botArea.style.flex = '1 1 auto';
+    botArea.style.height = 'auto';
+  });
+  document.addEventListener('mouseup', function(){
+    if (!dragging) return;
+    dragging = false;
+    // 记住拖动比例，窗口尺寸变化时按比例重算，保持自适应
+    const topArea = $('cmpTop'), panel = $('composePanel');
+    if (topArea && panel && panel.clientHeight) topRatio = topArea.getBoundingClientRect().height / panel.clientHeight;
+    const el = $('rowSplit');
+    if (el) el.classList.remove('active');
+    document.body.classList.remove('rows-resizing');
+  });
+  window.addEventListener('resize', function(){
+    if (topRatio === null) return;
+    const topArea = $('cmpTop'), panel = $('composePanel');
+    if (!topArea || !panel || !panel.clientHeight) return;
+    const maxTop = panel.clientHeight - 14 - 100;
+    topArea.style.height = Math.max(120, Math.min(maxTop, Math.round(panel.clientHeight * topRatio))) + 'px';
+  });
+  // 双击分隔条：收起 / 展开指标库，预览表自动拉伸占满
+  document.addEventListener('dblclick', function(e){
+    const el = e.target.closest ? e.target.closest('#rowSplit') : null;
+    if (!el) return;
+    const topArea = $('cmpTop');
+    if (topArea){
+      // 清除之前拖动留下的固定高度，让收起后的指标库真正缩到条状、预览区占满剩余高度
+      topArea.style.flex = '';
+      topArea.style.height = '';
+      topArea.style.minHeight = '';
+      topArea.style.overflow = '';
+    }
+    topRatio = null;
+    setCmpColsCollapsed(!$('cmpCols').classList.contains('collapsed'));
+  });
+})();
+
+function esc(v){
+  return String(v).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function fmt(v){
+  if (v === null || v === undefined) return '';
+  if (typeof v === 'number'){
+    if (Number.isInteger(v)) return String(v);
+    const abs = Math.abs(v);
+    if (abs >= 1000) return v.toFixed(2);
+    return String(Number(v.toFixed(6)));
+  }
+  return String(v);
+}
+function showError(msg){
+  $('errorBox').textContent = msg;
+  $('errorBox').classList.remove('hidden');
+}
+function clearError(){ $('errorBox').classList.add('hidden'); $('errorBox').textContent = ''; }
+function setBusy(on, text){
+  state.busy = on;
+  $('overlayText').textContent = text || '查询中，请稍候…';
+  $('overlay').classList.toggle('show', on);
+  ['btnQuery','btnCsv','btnXlsx','btnScan','btnImport','btnRefreshDims','btnPickFolder','btnPickFiles','btnClearFiles','btnCmpPreview','btnCmpExport','btnCmpSave'].forEach((id) => {
+    if ($(id)) $(id).disabled = on;
+  });
+}
+
+/* ---------------- 元信息 ---------------- */
+async function loadMeta(){
+  try{
+    const res = await fetch('/api/meta');
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || '元信息加载失败');
+    state.meta = data;
+    buildPresetSelect(data.presets);
+    buildTableSelect(data.tables);
+    fillCities(data.cities);
+    fillWeeks(data.weeks);
+    buildDimTables(data.dim_tables || []);
+    if (data.default_import_path) $('impPath').value = data.default_import_path;
+    setDefaults(data.default_start, data.default_end);
+    if (data.warning){
+      $('bootAlert').textContent = data.warning;
+      $('bootAlert').classList.remove('hidden');
+    }
+  }catch(err){
+    $('bootAlert').textContent = '初始化失败：' + err.message + '（请确认后端已启动、数据库可连接）';
+    $('bootAlert').classList.remove('hidden');
+  }
+  checkHealth();
+}
+async function checkHealth(){
+  try{
+    const res = await fetch('/api/health');
+    const data = await res.json();
+    $('dbDot').className = 'dot ' + (data.ok ? 'ok' : 'bad');
+    $('dbText').textContent = data.ok ? '数据库连接正常' : ('数据库异常：' + (data.error || ''));
+  }catch(err){
+    $('dbDot').className = 'dot bad';
+    $('dbText').textContent = '后端未响应';
+  }
+}
+function setDefaults(start, end){
+  const values = { start: start, end: end, tStart: start, tEnd: end };
+  Object.keys(values).forEach((id) => {
+    const el = $(id);
+    if (el && values[id]) el.value = values[id];
+  });
+}
+function fillCities(cities){
+  ['city','tCity'].forEach((id) => {
+    const el = $(id);
+    if (!el) return;
+    const first = el.options[0];
+    el.innerHTML = '';
+    el.appendChild(first);
+    (cities || []).forEach((c) => {
+      const opt = document.createElement('option');
+      opt.value = c; opt.textContent = c;
+      el.appendChild(opt);
+    });
+  });
+}
+function fillWeeks(weeks){
+  ['ws','we'].forEach((id) => {
+    const el = $(id);
+    if (!el) return;
+    el.innerHTML = '';
+    (weeks || []).forEach((w) => {
+      const opt = document.createElement('option');
+      opt.value = w; opt.textContent = w;
+      el.appendChild(opt);
+    });
+    if (el.options.length){
+      el.selectedIndex = id === 'ws' ? Math.max(0, el.options.length - 4) : el.options.length - 1;
+    }
+  });
+}
+
+/* ---------------- 预设报表 ---------------- */
+function buildPresetSelect(presets){
+  const sel = $('presetSelect');
+  sel.innerHTML = '';
+  (presets || []).forEach((p) => {
+    const opt = document.createElement('option');
+    opt.value = p.id; opt.textContent = p.label;
+    sel.appendChild(opt);
+  });
+  sel.onchange = () => renderPresetFields();
+  renderPresetFields();
+}
+function fieldHtml(type, preset){
+  if (type === 'date_range'){
+    return `<label class="field"><span>开始日期</span><input type="date" id="start"></label>
+            <label class="field"><span>结束日期</span><input type="date" id="end"></label>`;
+  }
+  if (type === 'date_range2'){
+    return `<label class="field"><span>对比时间段-开始</span><input type="date" id="start2"></label>
+            <label class="field"><span>对比时间段-结束</span><input type="date" id="end2"></label>`;
+  }
+  if (type === 'week_range'){
+    return `<label class="field"><span>起始周</span><select id="ws"></select></label>
+            <label class="field"><span>结束周</span><select id="we"></select></label>`;
+  }
+  if (type === 'city'){
+    return `<label class="field"><span>地市</span><select id="city"><option value="">全部（含全省）</option></select></label>`;
+  }
+  if (type === 'ids'){
+    const tip = preset.id_kind === 'eci4g' ? '4G：S1AP ECI / CGI 460-00-eNB-小区' : '5G：NCI / CGI 460-00-gNB-小区';
+    return `<label class="field wide" style="flex:1 1 300px; min-width:260px;"><span>小区ID（${tip}；留空=全部小区）</span>
+            <div class="picker-row">
+              <textarea id="ids" rows="2" placeholder="多个用逗号、空格或换行分隔，例如 52233555969 或 460-00-12615753-2"></textarea>
+              <button type="button" class="ghost" id="btnPresetPickCells">选择小区…</button>
+            </div>
+          </label>`;
+  }
+  return '';
+}
+function renderPresetFields(){
+  const preset = (state.meta?.presets || []).find((p) => p.id === $('presetSelect').value);
+  if (!preset) return;
+  $('presetDesc').textContent = preset.desc || '';
+  const container = $('presetFields');
+  container.innerHTML = (preset.fields || []).map((f) => fieldHtml(f, preset)).join('');
+  const presetPickBtn = $('btnPresetPickCells');
+  if (presetPickBtn) presetPickBtn.onclick = openPresetCellPicker;
+  if (state.meta) fillCities(state.meta.cities);
+  if (state.meta) fillWeeks(state.meta.weeks);
+  setDefaults(state.meta?.default_start, state.meta?.default_end);
+  if ($('start2')){
+    const start = $('start').value, end = $('end').value;
+    $('start2').value = start; $('end2').value = end;
+  }
+}
+
+/* ---------------- 明细查询 ---------------- */
+function buildTableSelect(tables){
+  const sel = $('tableSelect');
+  sel.innerHTML = '';
+  (tables || []).forEach((t) => {
+    const opt = document.createElement('option');
+    opt.value = t.name;
+    opt.textContent = t.label;
+    sel.appendChild(opt);
+  });
+  sel.onchange = () => loadColumns();
+  loadColumns();
+}
+async function loadColumns(){
+  const table = $('tableSelect').value;
+  if (!table) return;
+  const info = (state.meta?.tables || []).find((t) => t.name === table) || {};
+  $('tDateField').classList.toggle('hidden', !info.has_time);
+  $('tDateField2').classList.toggle('hidden', !info.has_time);
+  $('tCityField').classList.toggle('hidden', !info.has_city);
+  $('tIdsField').classList.toggle('hidden', !info.id_label);
+  $('tIds').placeholder = info.id_kind === 'eci4g'
+    ? 'S1AP ECI 或 CGI 460-00-122148-3，多个用逗号/换行分隔'
+    : '小区ID 或 CGI 460-00-12615753-2，多个用逗号/换行分隔';
+  $('colList').innerHTML = '<div class="hint" style="padding:6px;">加载列信息…</div>';
+  try{
+    const res = await fetch('/api/columns?table=' + encodeURIComponent(table));
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || '读取表结构失败');
+    state.columns = data.metrics || [];
+    $('coreChips').innerHTML = (data.core || []).map((c) => `<span class="chip">${esc(c)}</span>`).join('');
+    if (!state.selected.has(table)) state.selected.set(table, new Set());
+    renderColList();
+  }catch(err){
+    $('colList').innerHTML = '<div class="hint" style="padding:6px;">' + esc(err.message) + '</div>';
+  }
+}
+function currentSelection(){
+  const table = $('tableSelect').value;
+  if (!state.selected.has(table)) state.selected.set(table, new Set());
+  return state.selected.get(table);
+}
+function renderColList(){
+  const keyword = $('colSearch').value.trim().toLowerCase();
+  const selected = currentSelection();
+  const items = state.columns.filter((c) => !keyword || c.toLowerCase().includes(keyword));
+  if (!items.length){
+    $('colList').innerHTML = '<div class="hint" style="padding:6px;">没有匹配的指标列</div>';
+  }else{
+    $('colList').innerHTML = items.map((c) => `
+      <label><input type="checkbox" data-col="${esc(c)}" ${selected.has(c) ? 'checked' : ''}/> ${esc(c)}</label>
+    `).join('');
+  }
+  $('colList').querySelectorAll('input[type=checkbox]').forEach((box) => {
+    box.onchange = () => {
+      if (box.checked) selected.add(box.dataset.col); else selected.delete(box.dataset.col);
+      renderSelected();
+    };
+  });
+  renderSelected();
+}
+function renderSelected(){
+  const selected = currentSelection();
+  $('colCount').textContent = selected.size;
+  const box = $('colSelected');
+  if (!selected.size){
+    box.innerHTML = '<div class="hint" style="padding:6px;">仅返回核心列（时间 / 城市 / 小区ID）</div>';
+    return;
+  }
+  box.innerHTML = [...selected].map((c) => `<label><input type="checkbox" data-col="${esc(c)}" checked/> ${esc(c)}</label>`).join('');
+  box.querySelectorAll('input[type=checkbox]').forEach((input) => {
+    input.onchange = () => {
+      selected.delete(input.dataset.col);
+      renderColList();
+    };
+  });
+}
+
+/* ---------------- 组装请求 ---------------- */
+function payloadFromForm(){
+  const limit = Math.max(1, Math.min(5000, parseInt($('rowLimit').value, 10) || 1000));
+  const payload = { limit };
+  if (state.mode === 'preset'){
+    const preset = (state.meta?.presets || []).find((p) => p.id === $('presetSelect').value);
+    if (!preset) throw new Error('请选择报表');
+    payload.mode = 'preset';
+    payload.preset = preset.id;
+    const fields = preset.fields || [];
+    if (fields.includes('date_range')){
+      payload.start = $('start').value; payload.end = $('end').value;
+      if (!payload.start || !payload.end) throw new Error('请选择开始/结束日期');
+    }
+    if (fields.includes('date_range2')){
+      payload.start2 = $('start2').value; payload.end2 = $('end2').value;
+      if (!payload.start2 || !payload.end2) throw new Error('请选择对比时间段');
+    }
+    if (fields.includes('week_range')){
+      payload.ws = $('ws').value; payload.we = $('we').value;
+      if (!payload.ws || !payload.we) throw new Error('请选择起止周');
+    }
+    if (fields.includes('city')) payload.city = $('city').value;
+    if (fields.includes('ids')) payload.ids = $('ids').value;
+  }else{
+    const table = $('tableSelect').value;
+    if (!table) throw new Error('请选择数据表');
+    payload.mode = 'table';
+    payload.table = table;
+    const info = (state.meta?.tables || []).find((t) => t.name === table) || {};
+    if (info.has_time){
+      payload.start = $('tStart').value; payload.end = $('tEnd').value;
+      if (!payload.start || !payload.end) throw new Error('请选择开始/结束日期');
+    }
+    if (info.has_city) payload.city = $('tCity').value;
+    if (info.id_label) payload.ids = $('tIds').value;
+    payload.columns = [...currentSelection()];
+    if (!payload.columns.length) throw new Error('请至少选择 1 个指标列（右侧列表勾选）');
+  }
+  return payload;
+}
+
+/* ---------------- 查询 / 导出 ---------------- */
+async function runQuery(){
+  if (state.busy) return;
+  clearError();
+  let payload;
+  try{ payload = payloadFromForm(); }catch(err){ showError(err.message); return; }
+  setBusy(true, '查询中，请稍候…（大表可能需要十几秒）');
+  const started = Date.now();
+  try{
+    const res = await fetch('/api/query', {
+      method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)
+    });
+    const data = await res.json().catch(() => ({ ok:false, error:'返回内容解析失败（HTTP ' + res.status + '）' }));
+    if (!res.ok || !data.ok) throw new Error(data.error || ('查询失败 HTTP ' + res.status));
+    renderResult(data);
+  }catch(err){
+    showError('查询失败：' + err.message);
+    $('statusLine').textContent = '查询失败（' + ((Date.now() - started) / 1000).toFixed(1) + ' 秒）';
+  }finally{
+    setBusy(false);
+  }
+}
+function renderResult(data){
+  const cols = data.columns || [];
+  const rows = data.rows || [];
+  $('emptyState').classList.add('hidden');
+  if (!rows.length){
+    $('tableWrap').classList.add('hidden');
+    $('emptyState').classList.remove('hidden');
+    $('emptyState').textContent = '没有查询到数据，请调整时间范围 / ID / 地市条件后重试';
+    $('statusLine').textContent = '查询完成：0 行，耗时 ' + (data.elapsed_ms / 1000).toFixed(1) + ' 秒';
+    return;
+  }
+  const thead = '<tr>' + cols.map((c) => `<th>${esc(c)}</th>`).join('') + '</tr>';
+  const body = rows.map((row) => '<tr>' + row.map((v) => `<td>${esc(fmt(v))}</td>`).join('') + '</tr>').join('');
+  const table = $('resultTable');
+  table.querySelector('thead').innerHTML = thead;
+  table.querySelector('tbody').innerHTML = body;
+  $('tableWrap').classList.remove('hidden');
+  $('statusLine').innerHTML = `查询完成：<b>${data.row_count}</b> 行，<b>${cols.length}</b> 列，耗时 <b>${(data.elapsed_ms/1000).toFixed(1)}</b> 秒`
+    + (data.truncated ? ` <span style="color:#b45309">（已按上限 ${data.limit} 行截断，可调大行数上限或收窄条件）</span>` : '');
+}
+async function runExport(format){
+  if (state.busy) return;
+  clearError();
+  let payload;
+  try{ payload = payloadFromForm(); }catch(err){ showError(err.message); return; }
+  setBusy(true, '正在生成 ' + (format === 'csv' ? 'CSV' : 'Excel') + ' 文件…');
+  try{
+    const res = await fetch('/api/export', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(Object.assign({}, payload, { format }))
+    });
+    if (!res.ok){
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || ('导出失败 HTTP ' + res.status));
+    }
+    const blob = await res.blob();
+    const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = '查询结果_' + stamp + '.' + format;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    const rowCount = res.headers.get('X-Row-Count');
+    const truncated = res.headers.get('X-Row-Truncated') === '1';
+    $('statusLine').innerHTML = `已导出 <b>${rowCount ?? '?'}</b> 行`
+      + (truncated ? ' <span style="color:#b45309">（数据量超过导出上限，文件已截断）</span>' : '');
+  }catch(err){
+    showError('导出失败：' + err.message);
+  }finally{
+    setBusy(false);
+  }
+}
+
+/* ---------------- 数据入库 ---------------- */
+function buildDimTables(tables){
+  $('dimTables').innerHTML = (tables || []).map((t) => `
+    <label class="chip" style="cursor:pointer;">
+      <input type="checkbox" class="dim-box" value="${esc(t)}" checked /> ${esc(t)}
+    </label>`).join('');
+}
+function importPayload(){
+  return {
+    path: $('impPath').value.trim(),
+    files: state.pickedFiles.slice(),
+    recursive: $('impRecursive').value === '1',
+    only_new: $('impOnlyNew').checked,
+    update_dims: $('impUpdateDims').checked,
+  };
+}
+function renderFileChips(){
+  $('fileChips').innerHTML = state.pickedFiles
+    .map((f) => `<span class="chip" title="${esc(f)}">${esc(f.split(/[\\/]/).pop())}</span>`)
+    .join('');
+  $('btnClearFiles').classList.toggle('hidden', !state.pickedFiles.length);
+  const status = $('pickStatus');
+  if (state.pickedFiles.length){
+    status.innerHTML = `已选择 <b>${state.pickedFiles.length}</b> 个文件，入库时按该清单处理`;
+  }else{
+    status.textContent = '尚未选择文件';
+  }
+}
+async function pickPath(kind){
+  if (state.busy) return;
+  clearError();
+  setBusy(true, kind === 'folder'
+    ? '请在弹出的系统窗口中选择文件夹…'
+    : '请在弹出的系统窗口中选择 CSV 文件…（可多选）');
+  try{
+    const res = await fetch('/api/dialog/' + kind, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ initial: $('impPath').value.trim() })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.error || ('打开选择窗口失败 HTTP ' + res.status));
+    if (data.cancelled){
+      $('pickStatus').textContent = '已取消选择，保持原有设置';
+      return;
+    }
+    if (kind === 'folder'){
+      $('impPath').value = data.path;
+      state.pickedFiles = [];
+      renderFileChips();
+      $('pickStatus').innerHTML = `已选择文件夹：<b>${esc(data.path)}</b>，正在扫描…`;
+    }else{
+      state.pickedFiles = data.files || [];
+      renderFileChips();
+    }
+    setBusy(false);
+    await scanImportFiles();
+    return;
+  }catch(err){
+    showError('选择失败：' + err.message);
+  }finally{
+    setBusy(false);
+  }
+}
+function renderSimpleTable(tableId, columns, rows){
+  const table = $(tableId);
+  table.querySelector('thead').innerHTML = '<tr>' + columns.map((c) => `<th>${esc(c)}</th>`).join('') + '</tr>';
+  table.querySelector('tbody').innerHTML = rows.map((row) => '<tr>' + row.map((v) => `<td>${esc(v)}</td>`).join('') + '</tr>').join('');
+}
+async function scanImportFiles(){
+  if (state.busy) return;
+  clearError();
+  setBusy(true, '正在扫描文件…');
+  try{
+    const res = await fetch('/api/import/scan', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(importPayload())
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.error || ('扫描失败 HTTP ' + res.status));
+    $('scanBox').classList.remove('hidden');
+    if (!data.files.length){
+      $('scanStatus').textContent = '该文件夹下没有 csv 文件';
+      renderSimpleTable('scanTable', ['文件名', '大小', '匹配的数据表'], []);
+      return;
+    }
+    $('scanStatus').innerHTML = `共 <b>${data.files.length}</b> 个 CSV，其中 <b>${data.matched}</b> 个能匹配到数据表`
+      + (data.matched < data.files.length ? ' <span style="color:#b45309">（未匹配的文件会被跳过，请检查文件名前缀）</span>' : '');
+    renderSimpleTable(
+      'scanTable',
+      ['文件名', '大小', '匹配的数据表'],
+      data.files.map((f) => [f.name, f.size_text, f.table || '未匹配（将跳过）'])
+    );
+  }catch(err){
+    showError('扫描失败：' + err.message);
+  }finally{
+    setBusy(false);
+  }
+}
+async function runImport(){
+  if (state.busy) return;
+  clearError();
+  setBusy(true, '正在入库，请勿关闭页面…（大文件可能需要几分钟）');
+  try{
+    const res = await fetch('/api/import', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(importPayload())
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.error || ('入库失败 HTTP ' + res.status));
+    $('importBox').classList.remove('hidden');
+    const totalInserted = data.logs.reduce((sum, row) => sum + (row.inserted || 0), 0);
+    const totalSkipped = data.logs.reduce((sum, row) => sum + (row.skipped || 0), 0);
+    $('importStatus').innerHTML = `入库完成：新增 <b>${totalInserted}</b> 行，跳过 <b>${totalSkipped}</b> 行，耗时 <b>${(data.elapsed_ms/1000).toFixed(1)}</b> 秒`;
+    renderSimpleTable(
+      'importTable',
+      ['文件', '目标表', '读取', '跳过(重复/旧)', '插入', '耗时', '状态'],
+      data.logs.map((row) => [
+        row.file, row.table || '-', row.read, row.skipped, row.inserted,
+        ((row.elapsed_ms || 0) / 1000).toFixed(1) + 's', row.status || '',
+      ])
+    );
+    if (data.dim_logs && data.dim_logs.length){
+      $('dimStatus').innerHTML = '入库后已回填维度列：'
+        + data.dim_logs.map((item) => `${esc(item.table)}（${item.steps.map((s) => s.step + ' 变更 ' + s.affected + ' 行').join('，')}）`).join('；');
+    }
+  }catch(err){
+    showError('入库失败：' + err.message);
+  }finally{
+    setBusy(false);
+  }
+}
+async function runRefreshDims(){
+  if (state.busy) return;
+  clearError();
+  const tables = [...document.querySelectorAll('.dim-box')].filter((box) => box.checked).map((box) => box.value);
+  if (!tables.length){ showError('请至少勾选一张需要回填的地市表'); return; }
+  setBusy(true, '正在回填「日期 / 时 / 周 / 月」…');
+  try{
+    const res = await fetch('/api/refresh-dims', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ tables, since: $('dimSince').value })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.error || ('更新失败 HTTP ' + res.status));
+    $('dimStatus').innerHTML = `回填完成（耗时 ${(data.elapsed_ms/1000).toFixed(1)} 秒）：<br>` + data.logs.map(
+      (item) => `${esc(item.table)} → ` + item.steps.map((s) => `${s.step} 变更 ${s.affected} 行`).join('，')
+    ).join('<br>')
+      + '<br><span class="hint">变更行数为 0 表示该列原本就是正确值，无需更新</span>';
+  }catch(err){
+    showError('回填失败：' + err.message);
+  }finally{
+    setBusy(false);
+  }
+}
+
+/* ---------------- 自由组合 ---------------- */
+const cmp = {
+  table: '', level: 'city', rollup: '__custom', rollupOpts: [],
+  fields: [], allCols: [], dims: [], items: [], metrics: [], templates: [],
+  editing: null, timer: null, editTplId: null,
+  cities: new Set(), cellOptions: [], cellSelected: new Set(),
+  fb: null, fbDraft: null, fbColumns: {}, fieldFormulas: [],
+  tables: new Set(), tableInfo: {}, unifiedCell: false,
+  defaultAgg: 'SUM',   // 新增内置指标时使用的默认聚合函数（可被每行单独覆盖）
+  previewRows: 20,     // 预览显示行数（可手动设置）
+};
+const FORMAT_LABELS = { raw: '原值', int: '整数', float2: '两位小数', float4: '四位小数' };
+
+function cmpPayload(limit){
+  const allCities = state.meta?.cities || [];
+  const picked = [...cmp.cities];
+  const payload = {
+    mode: 'compose', table: cmp.table, dims: cmp.dims.slice(),
+    items: cmp.items.map((i) => Object.assign({}, i)),
+    start: $('cmpStart').value, end: $('cmpEnd').value,
+    ids: $('cmpIds').value,
+  };
+  // 仅当选了「部分」地市时才下发过滤；全选或空 = 全部
+  if (picked.length && picked.length < allCities.length) payload.cities = picked;
+  if (cmp.tables.size > 1) payload.tables = [...cmp.tables];
+  if (limit) payload.limit = limit;
+  return payload;
+}
+async function initCompose(){
+  if (state.composeReady) return;
+  state.composeReady = true;
+  const tables = state.meta?.tables || [];
+
+  // 数据源表多选：默认选中第一张地市级表
+  const firstCity = tables.find((t) => t.level === 'city') || tables[0];
+  cmp.tables = new Set(firstCity ? [firstCity.name] : []);
+  renderTableDd();
+
+  // 地市多选默认全选
+  cmp.cities = new Set(state.meta?.cities || []);
+  renderCityChips();
+
+  $('cmpStart').value = state.meta?.default_start || '';
+  $('cmpEnd').value = state.meta?.default_end || '';
+
+  $('tableDdBtn').onclick = (e) => { e.stopPropagation(); $('tableDdPanel').classList.toggle('hidden'); };
+  $('tableDdSearch').oninput = renderTableDd;
+  $('tableDdSearch').onclick = (e) => e.stopPropagation();
+  $('btnTableAll').onclick = async () => {
+    const lv = cmp.level || 'city';
+    cmp.tables = new Set(tables.filter((t) => t.level === lv).map((t) => t.name));
+    renderTableDd();
+    await reloadTables();
+  };
+  $('btnTableNone').onclick = async () => {
+    const lv = cmp.level || 'city';
+    const first = tables.find((t) => t.level === lv);
+    cmp.tables = new Set(first ? [first.name] : []);
+    renderTableDd();
+    await reloadTables();
+  };
+  $('cmpLevel').querySelectorAll('button').forEach((b) => {
+    b.onclick = () => changeCmpLevel(b.dataset.level);
+  });
+  $('cmpRollup').onchange = () => { cmp.rollup = $('cmpRollup').value; applyRollup(); schedulePreview(); };
+  $('btnCityAll').onclick = () => { cmp.cities = new Set(state.meta?.cities || []); renderCityChips(); schedulePreview(); };
+  $('btnCityNone').onclick = () => { cmp.cities = new Set(); renderCityChips(); schedulePreview(); };
+  // 地市下拉：开关 / 搜索过滤 / 点击外部关闭
+  $('cityDdBtn').onclick = (e) => { e.stopPropagation(); $('cityDdPanel').classList.toggle('hidden'); };
+  $('cityDdSearch').oninput = renderCityChips;
+  $('cityDdSearch').onclick = (e) => e.stopPropagation();
+  document.addEventListener('click', (e) => {
+    const dd = $('cityDropdown');
+    if (dd && !dd.contains(e.target)) $('cityDdPanel').classList.add('hidden');
+    const tdd = $('tableDropdown');
+    if (tdd && !tdd.contains(e.target)) $('tableDdPanel').classList.add('hidden');
+  });
+  $('cmpStart').onchange = schedulePreview;
+  $('cmpEnd').onchange = schedulePreview;
+  $('cmpIds').oninput = schedulePreview;
+  $('btnPickCells').onclick = openCellPicker;
+  $('cmpSearch').oninput = renderCmpLibrary;
+
+  // 可视化组合公式弹窗
+  $('fbCancel').onclick = closeFormulaBuilder;
+  $('fbApply').onclick = applyFormulaBuilder;
+  $('fbAdd').onclick = () => {
+    if (!cmp.fb) return;
+    cmp.fb.operands.push({ field: '', agg: 'SUM' });
+    if (cmp.fb.operands.length > 1) cmp.fb.ops.push('+');
+    renderFormulaBuilder();
+  };
+  $('fbTail').oninput = () => { if (cmp.fb){ cmp.fb.tail = $('fbTail').value; updateFbPreview(); } };
+  $('fbName').oninput = () => fbMsg('');
+  $('fbFormat').querySelectorAll('button').forEach((btn) => {
+    btn.onclick = () => setFbFormat(btn.dataset.v);
+  });
+
+  await loadMetrics();
+  await reloadTables();
+}
+async function loadMetrics(){
+  try{
+    const data = await (await fetch('/api/metrics', {cache: 'no-store'})).json();
+    if (!data.ok) throw new Error(data.error || '加载指标库失败');
+    cmp.metrics = data.metrics || [];
+    cmp.fieldFormulas = data.field_formulas || [];
+    cmp.templates = data.templates || [];
+    renderTemplates();
+  }catch(err){
+    showError('加载自定义指标失败：' + err.message);
+  }
+}
+async function changeCmpLevel(level){
+  cmp.level = level;
+  $('cmpLevel').querySelectorAll('button').forEach((b) =>
+    b.classList.toggle('on', b.dataset.level === level));
+  const tables = (state.meta?.tables || []).filter((t) => t.level === level);
+  if (!tables.length) return;
+  const keep = [...cmp.tables].filter((n) => tables.some((t) => t.name === n));
+  cmp.tables = new Set(keep.length ? keep : [tables[0].name]);
+  renderTableDd();
+  await reloadTables();
+}
+function levelOfTable(name){
+  return ((state.meta?.tables || []).find((t) => t.name === name) || {}).level;
+}
+function tableLabel(name){
+  return ((state.meta?.tables || []).find((t) => t.name === name) || {}).label || name;
+}
+function tableShort(name){
+  return tableLabel(name).split('（')[0].trim();
+}
+function renderTableDd(){
+  const groups = [['city', '地市级'], ['cell', '小区级']];
+  const all = (state.meta?.tables || []).filter((t) => t.level !== 'dim');
+  const kw = ($('tableDdSearch').value || '').trim().toLowerCase();
+  const shown = kw ? all.filter((t) => (t.label + t.name).toLowerCase().includes(kw)) : all;
+  $('cmpTableList').innerHTML = groups.map(([lv, label]) => {
+    const list = shown.filter((t) => t.level === lv);
+    if (!list.length) return '';
+    return `<div class="hint" style="padding:4px 0;">${label}</div>` + list.map((t) => `
+      <label class="chip"><input type="checkbox" class="cmp-tbl" value="${esc(t.name)}" ${cmp.tables.has(t.name) ? 'checked' : ''}/> ${esc(t.label)}</label>`).join('');
+  }).join('') || '<span class="hint" style="padding:6px;">没有匹配的数据源</span>';
+  $('cmpTableList').querySelectorAll('.cmp-tbl').forEach((box) => {
+    box.onchange = () => toggleTable(box.value, box.checked);
+  });
+  updateTableSummary();
+}
+function updateTableSummary(){
+  const n = cmp.tables.size;
+  const names = [...cmp.tables];
+  $('tableDdLabel').textContent = n === 1
+    ? tableLabel(names[0])
+    : `已选 ${n} 张：` + names.map(tableShort).join('、');
+  $('tableDdFoot').textContent = n > 1 ? `已选 ${n} 张（按共同维度横向对齐）` : '已选 1 张';
+}
+async function toggleTable(name, checked){
+  const lv = levelOfTable(name);
+  if (checked){
+    // 级别必须一致：勾选另一级别的表时，自动清掉不同级别
+    [...cmp.tables].forEach((t) => { if (levelOfTable(t) !== lv) cmp.tables.delete(t); });
+    cmp.tables.add(name);
+  }else{
+    cmp.tables.delete(name);
+    if (!cmp.tables.size) cmp.tables.add(name);   // 至少保留一张
+  }
+  renderTableDd();
+  await reloadTables();
+}
+async function reloadTables(presets, note){
+  const names = [...cmp.tables];
+  if (!names.length) return;
+  $('cmpLibrary').innerHTML = '<div class="hint" style="padding:6px;">加载字段…</div>';
+  try{
+    const infos = {};
+    for (const name of names){
+      if (!cmp.tableInfo[name]){
+        const info = await (await fetch('/api/columns?table=' + encodeURIComponent(name))).json();
+        if (!info.ok) throw new Error(info.error || '读取字段失败');
+        cmp.tableInfo[name] = info;
+      }
+      infos[name] = cmp.tableInfo[name];
+    }
+    cmp.table = names[0];
+    const meta = (state.meta?.tables || []).find((t) => t.name === cmp.table) || {};
+    cmp.level = meta.level || 'city';
+    $('cmpLevel').querySelectorAll('button').forEach((b) =>
+      b.classList.toggle('on', b.dataset.level === cmp.level));
+    $('cmpCellBox').classList.toggle('hidden', cmp.level !== 'cell');
+
+    // 多表联合时维度只能取各表共有列；小区 ID 列名不同但类型一致时统一成「小区」
+    let common = null;
+    names.forEach((name) => {
+      const cols = new Set((infos[name].core || []).concat(infos[name].metrics || []));
+      common = common ? new Set([...common].filter((c) => cols.has(c))) : cols;
+    });
+    const metas = names.map((n) => (state.meta?.tables || []).find((t) => t.name === n) || {});
+    const ids = metas.map((m) => m.id_label).filter(Boolean);
+    const kinds = new Set(metas.map((m) => m.id_kind).filter(Boolean));
+    cmp.unifiedCell = names.length > 1 && ids.length === names.length && kinds.size === 1;
+    const cols = [...(common || [])];
+    if (cmp.unifiedCell && !cols.includes('小区')) cols.push('小区');
+    cmp.allCols = cols;
+    cmp.fields = infos[names[0]].metrics || [];
+    buildRollupOpts(meta);
+
+    if (presets){
+      cmp.dims = (presets.dims || []).filter((d) => cmp.allCols.includes(d));
+      cmp.items = (presets.items || []).map((i) => Object.assign({}, i));
+      cmp.rollup = matchRollup(cmp.dims) || '__custom';
+    }else if (!cmp.dims.length || !cmp.dims.every((d) => cmp.allCols.includes(d))){
+      cmp.rollup = cmp.rollupOpts.length ? cmp.rollupOpts[0].value : '__custom';
+      cmp.dims = rollupDims(cmp.rollup);
+    }
+    if (!cmp.dims.length){
+      cmp.rollup = cmp.rollupOpts.length ? cmp.rollupOpts[0].value : '__custom';
+      cmp.dims = rollupDims(cmp.rollup);
+    }
+    $('cmpRollup').value = cmp.rollup;
+
+    // 只保留仍有效的指标；内置指标补上所属表
+    cmp.items = cmp.items.filter((i) => {
+      if (i.type === 'custom'){
+        const m = cmp.metrics.find((x) => x.id === i.metric_id);
+        return m && names.includes(m.table);
+      }
+      const t = i.table || cmp.table;
+      return names.includes(t) && (infos[t]?.metrics || []).includes(i.field);
+    }).map((i) => {
+      if (i.type !== 'custom' && !i.table) return Object.assign({}, i, { table: cmp.table });
+      return i;
+    });
+
+    $('cmpIds').placeholder = meta.id_kind === 'eci4g'
+      ? '4G：S1AP ECI 或 CGI 460-00-122148-3' : '5G：NCI 或 CGI 460-00-12615753-2';
+    renderCmpDims();
+    renderCmpLibrary();
+    renderCmpSelected();
+    schedulePreview();
+  }catch(err){
+    $('cmpLibrary').innerHTML = '<div class="hint" style="padding:6px;">' + esc(err.message) + '</div>';
+    showError('加载字段失败：' + err.message);
+  }
+}
+async function changeCmpTable(table, presets, note){
+  cmp.tables = new Set([table]);
+  renderTableDd();
+  await reloadTables(presets, note);
+}
+/* ---- 汇总方式（映射到 GROUP BY 维度） ---- */
+function dimCandidates(meta){
+  const all = new Set(cmp.allCols || []);
+  const order = (meta.level || 'city') === 'cell'
+    ? ['市', '小区', meta.id_label, '开始时间'].filter(Boolean)
+    : ['市', '日期', '周', '月', '时'];
+  return order.filter((c) => all.has(c));
+}
+function buildRollupOpts(meta){
+  const all = new Set(cmp.allCols || []);
+  const id = (cmp.tables.size > 1 && cmp.unifiedCell) ? '小区' : meta.id_label;
+  const defs = (meta.level || 'city') === 'cell' ? [
+    { label: '按市汇总', dims: ['市'] },
+    { label: '按市 + 小区', dims: ['市', id].filter(Boolean) },
+    { label: '按小区', dims: [id].filter(Boolean) },
+    { label: '按市 + 时间', dims: ['市', '开始时间'] },
+    { label: '按时间', dims: ['开始时间'] },
+  ] : [
+    { label: '按市汇总', dims: ['市'] },
+    { label: '按市 + 日期', dims: ['市', '日期'] },
+    { label: '按日期', dims: ['日期'] },
+    { label: '按市 + 周', dims: ['市', '周'] },
+    { label: '按周', dims: ['周'] },
+    { label: '按月', dims: ['月'] },
+    { label: '按小时', dims: ['时'] },
+  ];
+  cmp.rollupOpts = defs
+    .filter((d) => d.dims.length && d.dims.every((c) => all.has(c)))
+    .map((d) => ({ value: d.dims.join(','), label: d.label, dims: d.dims }));
+  cmp.rollupOpts.push({ value: '__custom', label: '自定义（手动勾选维度）', dims: [] });
+  $('cmpRollup').innerHTML = cmp.rollupOpts.map((o) =>
+    `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join('');
+}
+function rollupDims(value){
+  const opt = cmp.rollupOpts.find((o) => o.value === value);
+  return opt ? opt.dims.filter((d) => cmp.allCols.includes(d)) : [];
+}
+function matchRollup(dims){
+  if (!dims || !dims.length) return null;
+  const key = [...dims].sort().join(',');
+  const found = cmp.rollupOpts.find((o) => o.value !== '__custom' && [...o.dims].sort().join(',') === key);
+  return found ? found.value : null;
+}
+function applyRollup(){
+  if (cmp.rollup === '__custom') return;
+  const dims = rollupDims(cmp.rollup);
+  if (dims.length) cmp.dims = dims;
+  renderCmpDims();
+}
+function renderCmpDims(){
+  const meta = (state.meta?.tables || []).find((t) => t.name === cmp.table) || {};
+  const candidates = dimCandidates(meta);
+  $('cmpDims').innerHTML = candidates.length ? candidates.map((d) => `
+    <label class="chip">
+      <input type="checkbox" class="cmp-dim" value="${esc(d)}" ${cmp.dims.includes(d) ? 'checked' : ''}/> ${esc(d)}
+    </label>`).join('') : '<span class="hint">该表没有可用维度</span>';
+  $('cmpDims').querySelectorAll('.cmp-dim').forEach((box) => {
+    box.onchange = () => {
+      cmp.dims = [...$('cmpDims').querySelectorAll('.cmp-dim')].filter((b) => b.checked).map((b) => b.value);
+      cmp.rollup = matchRollup(cmp.dims) || '__custom';
+      $('cmpRollup').value = cmp.rollup;
+      schedulePreview();
+    };
+  });
+}
+/* ---- 地市 / 小区 对象范围 ---- */
+function updateCitySummary(){
+  const cities = state.meta?.cities || [];
+  const total = cities.length, n = cmp.cities.size;
+  const label = $('cityDdLabel'), foot = $('cityDdFoot');
+  if (!total){ label.textContent = '暂无地市列表（数据库未就绪）'; foot.textContent = '共 0 个'; return; }
+  if (n === 0) label.textContent = '未选择（= 全部）';
+  else if (n === total) label.textContent = `全部地市（${total}）`;
+  else {
+    const picked = [...cmp.cities];
+    label.textContent = `已选 ${n}/${total}：` + picked.slice(0, 3).join('、') + (picked.length > 3 ? '…' : '');
+  }
+  foot.textContent = `已选 ${n} / 共 ${total}`;
+}
+function renderCityChips(){
+  updateCitySummary();
+  const cities = state.meta?.cities || [];
+  const list = $('cmpCityChips');
+  const kw = ($('cityDdSearch').value || '').trim().toLowerCase();
+  const shown = kw ? cities.filter((c) => c.toLowerCase().includes(kw)) : cities;
+  list.innerHTML = shown.length ? shown.map((c) => `
+    <label class="chip"><input type="checkbox" class="cmp-city" value="${esc(c)}" ${cmp.cities.has(c) ? 'checked' : ''}/> ${esc(c)}</label>
+  `).join('') : '<span class="hint" style="padding:6px;">没有匹配的地市</span>';
+  list.querySelectorAll('.cmp-city').forEach((box) => {
+    box.onchange = () => {
+      if (box.checked) cmp.cities.add(box.value); else cmp.cities.delete(box.value);
+      updateCitySummary();   // 只刷新摘要，避免列表重排导致滚动跳回顶部
+      schedulePreview();
+    };
+  });
+}
+const CELL_PICKER_LIMIT = 200;   // 单次搜索最多返回的 ID 个数
+let cellPickerTimer = null;
+let cellPickerSeq = 0;
+let cellPickerCtx = null;        // 弹窗上下文：自由组合 / 预设报表 / 明细查询
+
+function cellPickerTableMeta(table){
+  return (state.meta?.tables || []).find((t) => t.name === table) || {};
+}
+
+// 打开弹窗时不加载全量 ID，等用户输入关键词后再按需搜索
+// ctx: { table, start, end, cities[], input, idLabel?, hint?, emptyHint?, onApplied? }
+function openCellPickerFor(ctx){
+  clearTimeout(cellPickerTimer);
+  cellPickerSeq++;
+  cmp.cellOptions = [];
+  cellPickerCtx = ctx;
+  // 已填写的 ID 先带入选择集，搜索到时会自动勾选
+  cmp.cellSelected = new Set((ctx.input.value || '').split(/[,;\s，；、]+/).map((s) => s.trim()).filter(Boolean));
+  $('cellPicker').classList.add('show');
+  $('cellPickerTitle').textContent = '选择小区（' + (ctx.idLabel || cellPickerTableMeta(ctx.table).id_label || '小区 ID') + '）';
+  $('cellPickerSearch').value = '';
+  $('cellPickerStatus').textContent = '输入 ID 关键词后自动搜索（支持模糊匹配，多个用逗号/空格分隔）';
+  renderCellPickerList();
+  $('cellPickerSearch').focus();
+}
+
+// 自由组合：小区级对象范围
+function openCellPicker(){
+  if (cmp.level !== 'cell' || !cmp.table){ showError('请先选择小区级数据源表'); return; }
+  if (!$('cmpStart').value || !$('cmpEnd').value){ showError('请先选择开始/结束日期'); return; }
+  const allCities = state.meta?.cities || [];
+  const picked = [...cmp.cities];
+  openCellPickerFor({
+    table: cmp.table, start: $('cmpStart').value, end: $('cmpEnd').value,
+    cities: (picked.length && picked.length < allCities.length) ? picked : [],
+    input: $('cmpIds'), idLabel: cellPickerTableMeta(cmp.table).id_label,
+    hint: $('cmpCellHint'), emptyHint: '未选择，将查询全部小区',
+    onApplied: schedulePreview,
+  });
+}
+
+// 预设报表：小区ID 字段（与自由组合一致的点选方式）
+function openPresetCellPicker(){
+  const preset = (state.meta?.presets || []).find((p) => p.id === $('presetSelect').value);
+  if (!preset || !(preset.fields || []).includes('ids')) return;
+  const start = $('start') ? $('start').value : '';
+  const end = $('end') ? $('end').value : '';
+  if (!start || !end){ showError('请先选择开始/结束日期'); return; }
+  const is4g = preset.id_kind === 'eci4g';
+  const city = ($('city') && $('city').value) ? [$('city').value] : [];
+  openCellPickerFor({
+    table: is4g ? 'kpi小区分析' : '5gsaims业务起始小区指标分析',
+    start, end, cities: city,
+    input: $('ids'), idLabel: is4g ? 'S1AP ECI' : '起始5G小区',
+  });
+}
+
+// 明细查询：小区ID 字段（与自由组合一致的点选方式）
+function openTableCellPicker(){
+  const table = $('tableSelect').value;
+  const info = (state.meta?.tables || []).find((t) => t.name === table) || {};
+  if (!table || !info.id_label){ showError('当前数据表没有小区ID列'); return; }
+  const start = $('tStart').value, end = $('tEnd').value;
+  if (info.has_time && (!start || !end)){ showError('请先选择开始/结束日期'); return; }
+  const city = (info.has_city && $('tCity').value) ? [$('tCity').value] : [];
+  openCellPickerFor({
+    table, start: info.has_time ? start : '', end: info.has_time ? end : '',
+    cities: city, input: $('tIds'), idLabel: info.id_label,
+  });
+}
+
+// 按关键词向后台查询匹配的小区 ID（只取前 CELL_PICKER_LIMIT 个）
+async function searchCellPicker(){
+  const kw = ($('cellPickerSearch').value || '').trim();
+  const seq = ++cellPickerSeq;
+  if (!kw){
+    cmp.cellOptions = [];
+    $('cellPickerStatus').textContent = '输入 ID 关键词后自动搜索（支持模糊匹配，多个用逗号/空格分隔）';
+    renderCellPickerList();
+    return;
+  }
+  const keywords = kw.split(/[,，;；\s、]+/).map((s) => s.trim()).filter(Boolean);
+  const ctx = cellPickerCtx || {};
+  const qs = new URLSearchParams({
+    table: ctx.table || cmp.table, start: ctx.start || '', end: ctx.end || '',
+    q: kw, limit: String(CELL_PICKER_LIMIT),
+  });
+  if (ctx.cities && ctx.cities.length) qs.set('cities', ctx.cities.join(','));
+  $('cellPickerStatus').textContent = '搜索中…';
+  try{
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 60000);
+    let res;
+    try{
+      res = await fetch('/api/compose/objects?' + qs.toString(), { signal: ctrl.signal });
+    }finally{ clearTimeout(timer); }
+    if (seq !== cellPickerSeq) return;   // 已发起新搜索，丢弃过期结果
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.error || ('搜索失败 HTTP ' + res.status));
+    cmp.cellOptions = (data.objects || []).map((v) => String(v));
+    // 多选搜索：输入的 ID 若精确命中，自动勾选，省去逐个点选
+    const exactHits = keywords.filter((k) => cmp.cellOptions.includes(k));
+    exactHits.forEach((k) => cmp.cellSelected.add(k));
+    $('cellPickerStatus').textContent = cmp.cellOptions.length
+      ? ('匹配 ' + cmp.cellOptions.length + ' 个'
+         + (keywords.length > 1 ? '（' + keywords.length + ' 个关键词' + (exactHits.length ? '，精确命中并已勾选 ' + exactHits.length + ' 个' : '') + '）' : '')
+         + (data.truncated ? '（仅显示前 ' + CELL_PICKER_LIMIT + ' 个，请输入更精确的 ID）' : ''))
+      : '没有匹配的小区';
+    renderCellPickerList();
+  }catch(err){
+    if (seq !== cellPickerSeq) return;
+    cmp.cellOptions = [];
+    $('cellPickerStatus').textContent = '搜索失败：' + err.message;
+    renderCellPickerList();
+  }
+}
+function closeCellPicker(){ clearTimeout(cellPickerTimer); $('cellPicker').classList.remove('show'); }
+function renderCellPickerList(){
+  const kw = ($('cellPickerSearch').value || '').trim();
+  $('cellPickerSel').textContent = cmp.cellSelected.size;
+  // 已选 ID 始终显示在列表里：未出现在当前搜索结果中的已选区追加在后面
+  const extra = [...cmp.cellSelected].filter((v) => !cmp.cellOptions.includes(v));
+  const items = cmp.cellOptions.concat(extra);
+  if (!items.length){
+    $('cellPickerList').innerHTML = '<span class="hint" style="display:block; padding:10px;">'
+      + (kw ? '没有匹配的小区' : '未加载数据，请输入 ID 后自动搜索') + '</span>';
+    return;
+  }
+  $('cellPickerList').innerHTML = items.map((v) => `
+    <label><input type="checkbox" class="cp-cell" value="${esc(v)}" ${cmp.cellSelected.has(v) ? 'checked' : ''}/> ${esc(v)}</label>
+  `).join('');
+  $('cellPickerList').querySelectorAll('.cp-cell').forEach((box) => {
+    box.onchange = () => {
+      if (box.checked) cmp.cellSelected.add(box.value); else cmp.cellSelected.delete(box.value);
+      $('cellPickerSel').textContent = cmp.cellSelected.size;
+    };
+  });
+}
+function applyCellPicker(){
+  const ctx = cellPickerCtx || {};
+  const input = ctx.input || $('cmpIds');
+  input.value = [...cmp.cellSelected].join(', ');
+  if (ctx.hint){
+    const n = cmp.cellSelected.size;
+    ctx.hint.textContent = n ? ('已选 ' + n + ' 个小区') : (ctx.emptyHint || '未选择');
+  }
+  closeCellPicker();
+  if (ctx.onApplied) ctx.onApplied();
+}
+function itemKey(item){
+  return item.type === 'custom'
+    ? 'c:' + item.metric_id
+    : 'b:' + (item.table || cmp.table) + ':' + item.field;
+}
+function isPicked(type, key, table){
+  return cmp.items.some((i) => itemKey(i) === (type === 'custom'
+    ? 'c:' + key : 'b:' + (table || cmp.table) + ':' + key));
+}
+function renderCmpLibrary(){
+  if (!cmp.table) return;
+  const keyword = $('cmpSearch').value.trim().toLowerCase();
+  const names = [...cmp.tables];
+  const multi = names.length > 1;
+  let html = '';
+  if (!cmp.libCollapsed) cmp.libCollapsed = new Set();
+  const isCollapsed = (key) => cmp.libCollapsed.has(key);
+  // 自定义指标（按数据源表匹配显示，已有自定义指标可直接查看/勾选，避免重名却看不到）
+  const customList = (cmp.metrics || []).filter((m) =>
+    cmp.tables.has(m.table) && (!keyword || String(m.name || '').toLowerCase().includes(keyword)));
+  if (customList.length){
+    const ck = 'custom';
+    html += `<div class="hint lib-group-head" data-lib-group="${ck}"><span class="lib-caret">${isCollapsed(ck) ? '▸' : '▾'}</span>自定义指标（${customList.length}）</div>`;
+    if (!isCollapsed(ck)){
+      html += customList.map((m) => `
+        <div class="lib-custom-row" style="display:flex; align-items:center; gap:4px;">
+          <label class="lib-item" style="flex:1; min-width:0; padding:2px 0;">
+            <input type="checkbox" class="cmp-lib" data-type="custom" data-key="${esc(m.id)}" ${isPicked('custom', m.id) ? 'checked' : ''}/>
+            ${esc(m.name)} <span class="tag custom">自定义</span>
+          </label>
+          <button type="button" class="ghost" data-metric-edit="${esc(m.id)}" title="编辑自定义指标（名称 / 数据表 / 公式）">编辑</button>
+          <button type="button" class="ghost" data-metric-del="${esc(m.id)}" title="删除自定义指标">删除</button>
+        </div>`).join('');
+    }
+  }
+  names.forEach((name) => {
+    const info = cmp.tableInfo[name] || {};
+    const fields = (info.metrics || []).filter((f) => !keyword || f.toLowerCase().includes(keyword));
+    if (!fields.length) return;
+    const head = multi
+      ? `${tableLabel(name)}（${fields.length}）`
+      : `预设字段（${fields.length}）`;
+    const gk = 'table:' + name;
+    html += `<div class="hint lib-group-head" data-lib-group="${esc(gk)}"><span class="lib-caret">${isCollapsed(gk) ? '▸' : '▾'}</span>${esc(head)}</div>`;
+    if (!isCollapsed(gk)){
+      html += fields.map((f) => `
+        <label class="lib-item">
+          <input type="checkbox" class="cmp-lib" data-type="builtin" data-table="${esc(name)}" data-key="${esc(f)}" ${isPicked('builtin', f, name) ? 'checked' : ''}/>
+          ${esc(f)}
+        </label>`).join('');
+    }
+  });
+  $('cmpLibrary').innerHTML = html || '<div class="hint" style="padding:6px;">没有匹配的指标</div>';
+  $('cmpLibrary').querySelectorAll('.lib-group-head').forEach((head) => {
+    head.onclick = () => {
+      const key = head.dataset.libGroup;
+      if (cmp.libCollapsed.has(key)) cmp.libCollapsed.delete(key);
+      else cmp.libCollapsed.add(key);
+      renderCmpLibrary();
+    };
+  });
+  $('cmpLibrary').querySelectorAll('.cmp-lib').forEach((box) => {
+    box.onchange = () => {
+      const key = box.dataset.key;
+      const tbl = box.dataset.table || cmp.table;
+      if (box.checked){
+        if (box.dataset.type === 'custom'){
+          const metric = cmp.metrics.find((m) => m.id === key);
+          cmp.items.push({ type: 'custom', metric_id: key, group: metric?.group || '' });
+        }else{
+          cmp.items.push({ type: 'builtin', table: tbl, field: key, agg: cmp.defaultAgg, group: '' });
+        }
+      }else{
+        const target = box.dataset.type === 'custom' ? 'c:' + key : 'b:' + tbl + ':' + key;
+        cmp.items = cmp.items.filter((i) => itemKey(i) !== target);
+      }
+      renderCmpSelected();
+      schedulePreview();
+    };
+  });
+  $('cmpLibrary').querySelectorAll('[data-metric-edit]').forEach((btn) => {
+    btn.onclick = (e) => {
+      e.preventDefault(); e.stopPropagation();
+      editCustomMetricById(btn.dataset.metricEdit);
+    };
+  });
+  $('cmpLibrary').querySelectorAll('[data-metric-del]').forEach((btn) => {
+    btn.onclick = (e) => {
+      e.preventDefault(); e.stopPropagation();
+      deleteCustomMetric(btn.dataset.metricDel);
+    };
+  });
+}
+function itemLabel(item){
+  if (item.type === 'custom'){
+    const metric = cmp.metrics.find((m) => m.id === item.metric_id);
+    return metric ? metric.name : '（已失效指标）';
+  }
+  return item.field;
+}
+function itemFormula(item){
+  if (item.type === 'custom'){
+    const metric = cmp.metrics.find((m) => m.id === item.metric_id);
+    return metric ? metric.formula : '';
+  }
+  const override = fieldOverride(item.table || cmp.table, item.field);
+  if (override) return override.formula;
+  return (item.agg || 'SUM') + '(`' + item.field + '`)';
+}
+function fieldOverride(table, field){
+  return (cmp.fieldFormulas || []).find((r) => r.table === table && r.field === field) || null;
+}
+
+/* ---- 可视化组合公式面板 ---- */
+const FB_AGGS = ['SUM', 'AVG', 'MAX', 'MIN', 'COUNT'];
+const FB_OPS = ['+', '-', '*', '/'];
+function formulaFromComponents(operands, ops, tail){
+  if (!operands || !operands.length) return '';
+  const parts = [];
+  operands.forEach((o, i) => {
+    const agg = (o.agg || 'SUM').toUpperCase();
+    const expr = o.field ? `${agg}(\`${o.field}\`)` : '?';
+    if (i === 0){
+      parts.push(expr);
+    } else {
+      const op = (ops && ops[i - 1]) ? ops[i - 1] : '+';
+      let right = expr;
+      if (op === '/' && o.field) right = `NULLIF(${right}, 0)`;   // 除零保护
+      parts.push(op, right);
+    }
+  });
+  let f = parts.join(' ');
+  const t = (tail || '').trim();
+  if (t) f += ' ' + t;
+  return f;
+}
+async function getFbColumns(table){
+  if (cmp.fbColumns[table]) return cmp.fbColumns[table];
+  const info = await (await fetch('/api/columns?table=' + encodeURIComponent(table))).json();
+  cmp.fbColumns[table] = info.metrics || [];
+  return cmp.fbColumns[table];
+}
+async function openFormulaBuilder(table, seed, onApply, format, initialFormula, requireName, tableChoices, initialName, editingId){
+  try{
+    const fields = await getFbColumns(table);
+    const operands = (seed && seed.operands && seed.operands.length)
+      ? seed.operands.map((o) => ({ field: o.field || '', agg: (o.agg || 'SUM').toUpperCase() }))
+      : [{ field: '', agg: 'SUM' }];
+    cmp.fb = {
+      table, fields, operands,
+      ops: (seed && Array.isArray(seed.ops)) ? seed.ops.slice() : [],
+      tail: (seed && seed.tail) ? seed.tail : '',
+      format: format || 'float4',
+      requireName: !!requireName,
+      editingId: editingId || '',
+      onApply,
+    };
+    fbMsg('');
+    $('fbTitle').textContent = initialName ? '编辑自定义指标' : (requireName ? '新建自定义指标' : '组合指标公式');
+    $('fbNameWrap').classList.toggle('hidden', !requireName);
+    $('fbName').value = initialName || '';
+    // 数据表：新建自定义指标时与「数据源表」多选保持一致，可切换查看各已选表的字段
+    const choices = (Array.isArray(tableChoices) && tableChoices.length > 1)
+      ? tableChoices.filter((n, i) => n && tableChoices.indexOf(n) === i)
+      : [];
+    const sel = $('fbTableSel');
+    if (choices.length > 1){
+      sel.innerHTML = choices.map((n) => `<option value="${esc(n)}"${n === table ? ' selected' : ''}>${esc(tableLabel(n))}</option>`).join('');
+      sel.classList.remove('hidden');
+      $('fbTableHint').classList.add('hidden');
+      sel.onchange = async () => {
+        const fb = cmp.fb; if (!fb) return;
+        const next = sel.value;
+        try{
+          const nextFields = await getFbColumns(next);
+          if (!cmp.fb) return;
+          fb.table = next;
+          fb.fields = nextFields;
+          fb.operands.forEach((o) => { if (o.field && !nextFields.includes(o.field)) o.field = ''; });
+          hideFbPop();
+          renderFormulaBuilder();
+        }catch(err){
+          showError('加载字段列表失败：' + err.message);
+        }
+      };
+    }else{
+      sel.classList.add('hidden');
+      sel.onchange = null;
+      $('fbTableHint').classList.remove('hidden');
+      $('fbTableHint').textContent = '数据表：' + table;
+    }
+    $('fbTail').value = cmp.fb.tail;
+    setFbFormat(cmp.fb.format);
+    renderFormulaBuilder();
+    // 之前手写保存过公式（没有结构化组件）时，直接回显保存的公式
+    if (initialFormula) $('fbPreview').value = initialFormula;
+    $('formulaBuilder').classList.add('show');
+  }catch(err){
+    showError('加载字段列表失败：' + err.message);
+  }
+}
+function renderFormulaBuilder(){
+  const fb = cmp.fb; if (!fb) return;
+  $('fbRows').innerHTML = fb.operands.map((o, i) => {
+    const opCell = (i === 0) ? '<span style="width:58px;flex-shrink:0;"></span>' :
+      `<select class="fb-op" data-i="${i}" title="与上一个指标的运算">${FB_OPS.map((op) => `<option value="${op}"${op === (fb.ops[i - 1] || '+') ? ' selected' : ''}>${op}</option>`).join('')}</select>`;
+    return `<div class="fb-row">
+      ${opCell}
+      <select class="fb-agg" data-i="${i}">${FB_AGGS.map((a) => `<option value="${a}"${a === o.agg ? ' selected' : ''}>${a}</option>`).join('')}</select>
+      <div class="fb-combo">
+        <button type="button" class="fb-pick" data-i="${i}" title="${esc(o.field || '')}">
+          <span class="fb-pick-label">${esc(o.field || '— 选择指标 —')}</span><span class="caret">▾</span>
+        </button>
+      </div>
+      <button type="button" class="ghost fb-del" data-del="${i}" ${fb.operands.length <= 1 ? 'disabled' : ''}>×</button>
+    </div>`;
+  }).join('');
+  $('fbRows').querySelectorAll('select[data-i]').forEach((sel) => {
+    sel.onchange = () => {
+      const i = Number(sel.dataset.i);
+      if (sel.classList.contains('fb-agg')) fb.operands[i].agg = sel.value;
+      else if (sel.classList.contains('fb-op')) fb.ops[i - 1] = sel.value;
+      updateFbPreview();
+    };
+  });
+  $('fbRows').querySelectorAll('.fb-pick').forEach((btn) => {
+    btn.onclick = () => openFbPop(Number(btn.dataset.i));
+  });
+  $('fbRows').querySelectorAll('[data-del]').forEach((btn) => {
+    btn.onclick = () => {
+      const i = Number(btn.dataset.del);
+      fb.operands.splice(i, 1);
+      if (i > 0) fb.ops.splice(i - 1, 1); else if (fb.ops.length) fb.ops.splice(0, 1);
+      renderFormulaBuilder();
+    };
+  });
+  updateFbPreview();
+}
+/* ---- 指标下拉浮层：搜索框嵌在下拉面板内部 ---- */
+let fbPopEl = null, fbPopIndex = -1;
+function fbPop(){
+  if (!fbPopEl){
+    fbPopEl = document.createElement('div');
+    fbPopEl.className = 'fb-pop hidden';
+    fbPopEl.innerHTML = '<input type="text" class="fb-pop-search" autocomplete="off" placeholder="搜索指标…"/>'
+      + '<div class="fb-pop-list"></div>';
+    const search = fbPopEl.querySelector('.fb-pop-search');
+    search.oninput = () => renderFbPopList(fbPopIndex, search.value);
+    search.onkeydown = (event) => {
+      if (event.key === 'Escape'){ hideFbPop(); return; }
+      if (event.key === 'Enter'){
+        const first = fbPopEl.querySelector('.fb-pop-list button[data-field]:not([data-field=""])')
+          || fbPopEl.querySelector('.fb-pop-list button[data-field]');
+        if (first) { event.preventDefault(); pickFbField(fbPopIndex, first.dataset.field); }
+      }
+    };
+    fbPopEl.querySelector('.fb-pop-list').onmousedown = (event) => {
+      const btn = event.target.closest('button[data-field]');
+      if (!btn) return;
+      event.preventDefault();          // 防止搜索框先失焦
+      pickFbField(fbPopIndex, btn.dataset.field);
+    };
+    document.body.appendChild(fbPopEl);
+    document.addEventListener('mousedown', (event) => {
+      if (!fbPopEl || fbPopEl.classList.contains('hidden')) return;
+      if (fbPopEl.contains(event.target)) return;
+      if (event.target.closest && event.target.closest('.fb-pick')) return;
+      hideFbPop();
+    });
+    window.addEventListener('resize', hideFbPop);
+  }
+  return fbPopEl;
+}
+function openFbPop(index){
+  const fb = cmp.fb; if (!fb) return;
+  const btn = $('fbRows').querySelector(`.fb-pick[data-i="${index}"]`);
+  if (!btn) return;
+  const pop = fbPop();
+  fbPopIndex = index;
+  const rect = btn.getBoundingClientRect();
+  pop.style.left = rect.left + 'px';
+  pop.style.top = (rect.bottom + 2) + 'px';
+  pop.style.width = Math.max(rect.width, 240) + 'px';
+  const search = pop.querySelector('.fb-pop-search');
+  search.value = '';
+  search.placeholder = '搜索指标（共 ' + fb.fields.length + ' 个）…';
+  renderFbPopList(index, '');
+  pop.classList.remove('hidden');
+  search.focus();
+}
+function renderFbPopList(index, keyword){
+  const fb = cmp.fb; if (!fb) return;
+  const pop = fbPop();
+  const current = (fb.operands[index] || {}).field || '';
+  const kw = (keyword || '').trim().toLowerCase();
+  const matched = kw ? fb.fields.filter((f) => f.toLowerCase().includes(kw)) : fb.fields;
+  let html = `<button type="button" data-field="" class="${current ? '' : 'active'}">— 选择指标 —</button>`;
+  if (current && !matched.includes(current)){
+    html += `<button type="button" data-field="${esc(current)}">${esc(current)}（不在搜索结果中）</button>`;
+  }
+  html += matched.map((f) => `<button type="button" data-field="${esc(f)}" class="${f === current ? 'active' : ''}">${esc(f)}</button>`).join('');
+  if (!matched.length) html += '<span class="hint">没有匹配的指标</span>';
+  pop.querySelector('.fb-pop-list').innerHTML = html;
+  pop.querySelector('.fb-pop-list').scrollTop = 0;
+}
+function hideFbPop(){ if (fbPopEl) fbPopEl.classList.add('hidden'); fbPopIndex = -1; }
+// 小数位：分段按钮，点击即选中（无原生下拉弹层）
+function setFbFormat(format){
+  const value = format || 'float4';
+  if (cmp.fb) cmp.fb.format = value;
+  $('fbFormat').querySelectorAll('button').forEach((btn) => {
+    btn.classList.toggle('on', btn.dataset.v === value);
+  });
+}
+function pickFbField(index, field){
+  const fb = cmp.fb; if (!fb || !fb.operands[index]) return;
+  fb.operands[index].field = field;
+  const btn = $('fbRows').querySelector(`.fb-pick[data-i="${index}"]`);
+  if (btn){
+    btn.querySelector('.fb-pick-label').textContent = field || '— 选择指标 —';
+    btn.title = field || '';
+  }
+  hideFbPop();
+  updateFbPreview();
+}
+function updateFbPreview(){
+  const fb = cmp.fb; if (!fb) return;
+  $('fbPreview').value = formulaFromComponents(fb.operands, fb.ops, fb.tail) || '（请选择指标）';
+}
+function closeFormulaBuilder(){ hideFbPop(); $('formulaBuilder').classList.remove('show'); fbMsg(''); cmp.fb = null; }
+// 公式弹窗内的错误提示（同时同步到页面顶部错误条；不再出现弹窗关闭后“无反应”的情况）
+function fbMsg(msg){
+  const box = $('fbError');
+  if (!box) return;
+  if (msg){
+    box.textContent = msg;
+    box.classList.remove('hidden');
+    showError(msg);
+  }else{
+    box.classList.add('hidden');
+    box.textContent = '';
+  }
+}
+async function applyFormulaBuilder(){
+  const fb = cmp.fb; if (!fb) return;
+  fbMsg('');
+  const manual = ($('fbPreview').value || '').trim();
+  const hasOperands = fb.operands.every((o) => o.field && o.agg);
+  if (!hasOperands && !manual){ fbMsg('请为每个操作数都选择指标和聚合方式'); return; }
+  const generated = hasOperands ? formulaFromComponents(fb.operands, fb.ops, fb.tail) : '';
+  // 「计算逻辑」可手动编辑：以输入框内容为准，未改动时就是自动生成的公式
+  const formula = manual || generated;
+  if (!formula || formula.includes('?')){ fbMsg('存在未选择的指标或公式不完整'); return; }
+  let name = '';
+  if (fb.requireName){
+    name = ($('fbName').value || '').trim();
+    if (!name){ fbMsg('请填写自定义指标名称'); return; }
+    if (name.length > 60){ fbMsg('自定义指标名称过长（最多 60 字符）'); return; }
+    const dup = (cmp.metrics || []).some((m) =>
+      m.id !== fb.editingId && String(m.name || '').trim().toLowerCase() === name.toLowerCase());
+    if (dup){ fbMsg('已存在同名指标：' + name + '，请换一个名称（已有自定义指标可在左侧指标库「自定义指标」分组中查看）'); return; }
+  }
+  const result = {
+    table: fb.table,
+    operands: fb.operands.map((o) => ({ field: o.field, agg: o.agg })),
+    ops: fb.ops.slice(), tail: (fb.tail || '').trim(), formula,
+    // 手动改过公式时不再下发结构化组件，避免下次打开又按组件覆盖掉手写内容
+    manual: manual !== generated,
+    format: (fb.format || 'float4'),
+    name,
+  };
+  const onApply = fb.onApply;
+  const btn = $('fbApply');
+  btn.disabled = true;
+  try{
+    // 保存成功才关闭弹窗；失败时保留弹窗并在弹窗内明确提示原因
+    if (onApply) await onApply(result);
+    closeFormulaBuilder();
+  }catch(err){
+    fbMsg((err && err.message) ? err.message : '保存失败，请重试');
+  }finally{
+    btn.disabled = false;
+  }
+}
+async function openItemBuilder(index){
+  const item = cmp.items[index];
+  if (!item) return;
+  if (item.type !== 'custom'){
+    // 内置字段：组合结果覆盖该字段的默认公式
+    const tbl = item.table || cmp.table;
+    const override = fieldOverride(tbl, item.field);
+    const hasComponents = !!(override && override.components && (override.components.operands || []).length);
+    const seed = hasComponents
+      ? override.components
+      : { operands: [{ field: item.field, agg: item.agg || 'SUM' }], ops: [], tail: '' };
+    const initialFormula = (override && !hasComponents) ? (override.formula || '') : '';
+    await openFormulaBuilder(tbl, seed, async (result) => {
+      try{
+        const body = { table: tbl, field: item.field, format: result.format, formula: result.formula };
+        if (!result.manual){
+          body.components = { operands: result.operands, ops: result.ops, tail: result.tail };
+        }
+        const res = await fetch('/api/field-formulas', {
+          method: 'PUT', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify(body),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || '保存失败');
+        await loadMetrics();                  // 以服务端为准刷新覆盖公式
+        renderCmpLibrary();
+        renderCmpSelected();
+        schedulePreview();
+      }catch(err){
+        throw new Error('公式保存失败：' + err.message);
+      }
+    }, (override && override.format) || 'float4', initialFormula);
+    return;
+  }
+  const metric = cmp.metrics.find((m) => m.id === item.metric_id);
+  if (!metric){ showError('该自定义指标已失效，请重新选择'); return; }
+  await openFormulaBuilder(metric.table, metric.components || null, async (result) => {
+    const old = metric.formula;
+    metric.formula = result.formula;        // 乐观更新
+    try{
+      const body = {
+        name: metric.name, table: metric.table, formula: result.formula,
+        format: result.format, group: metric.group, desc: metric.desc,
+      };
+      if (!result.manual){
+        body.components = { operands: result.operands, ops: result.ops, tail: result.tail };
+      }
+      const res = await fetch('/api/metrics/' + encodeURIComponent(metric.id), {
+        method: 'PUT', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || '保存失败');
+      await loadMetrics();                  // 以服务端为准刷新指标库（单一真源）
+      renderCmpLibrary();
+      renderCmpSelected();
+      schedulePreview();
+    }catch(err){
+      metric.formula = old;                 // 回滚
+      renderCmpSelected();
+      throw new Error('公式保存失败：' + err.message);
+    }
+  }, metric.format || 'float4', metric.components ? '' : (metric.formula || ''));
+}
+// 编辑自定义指标：可修改名称、数据表（限当前数据源表及原表）、公式与小数位
+async function editCustomMetric(index){
+  const item = cmp.items[index];
+  if (!item || item.type !== 'custom') return;
+  await editCustomMetricById(item.metric_id);
+}
+async function editCustomMetricById(metricId){
+  const metric = (cmp.metrics || []).find((m) => m.id === metricId);
+  if (!metric){ showError('该自定义指标已失效，请重新选择'); return; }
+  const choices = [...cmp.tables];
+  if (metric.table && !choices.includes(metric.table)) choices.unshift(metric.table);
+  await openFormulaBuilder(metric.table, metric.components || null, async (result) => {
+    try{
+      const body = {
+        name: result.name, table: result.table || metric.table, formula: result.formula,
+        format: result.format, group: metric.group, desc: metric.desc,
+      };
+      if (!result.manual){
+        body.components = { operands: result.operands, ops: result.ops, tail: result.tail };
+      }
+      const res = await fetch('/api/metrics/' + encodeURIComponent(metric.id), {
+        method: 'PUT', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || '保存失败');
+      await loadMetrics();                  // 以服务端为准刷新指标库
+      renderCmpLibrary();
+      renderCmpSelected();
+      schedulePreview();
+    }catch(err){
+      throw new Error('修改自定义指标失败：' + err.message);
+    }
+  }, metric.format || 'float4', metric.components ? '' : (metric.formula || ''), true, choices, metric.name, metric.id);
+}
+async function deleteCustomMetric(metricId){
+  const metric = (cmp.metrics || []).find((m) => m.id === metricId);
+  if (!metric){ showError('该自定义指标已失效，请重新选择'); return; }
+  if (!window.confirm('确定删除自定义指标「' + metric.name + '」吗？此操作不可恢复。')) return;
+  try{
+    const res = await fetch('/api/metrics/' + encodeURIComponent(metricId), { method: 'DELETE' });
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.error || '删除失败');
+    cmp.items = cmp.items.filter((i) => !(i.type === 'custom' && i.metric_id === metricId));
+    await loadMetrics();
+    renderCmpLibrary();
+    renderCmpSelected();
+    schedulePreview();
+  }catch(err){
+    showError('删除自定义指标失败：' + err.message);
+  }
+}
+// 新建自定义指标：在公式面板里自行组合公式，保存后直接加入已选指标
+async function createCustomMetric(){
+  if (!cmp.table){ showError('请先选择数据源表'); return; }
+  const table = cmp.table;
+  const tableChoices = [...cmp.tables];
+  await openFormulaBuilder(table, null, async (result) => {
+    const useTable = result.table || table;
+    try{
+      const body = {
+        name: result.name, table: useTable, formula: result.formula,
+        format: result.format, group: '', desc: '',
+      };
+      if (!result.manual){
+        body.components = { operands: result.operands, ops: result.ops, tail: result.tail };
+      }
+      const res = await fetch('/api/metrics', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || '创建失败');
+      await loadMetrics();
+      const metric = data.metric || cmp.metrics.find((m) => m.name === result.name);
+      if (metric && !cmp.items.some((i) => itemKey(i) === 'c:' + metric.id)){
+        cmp.items.push({ type: 'custom', metric_id: metric.id, group: metric.group || '' });
+      }
+      renderCmpLibrary();
+      renderCmpSelected();
+      schedulePreview();
+    }catch(err){
+      throw new Error('创建自定义指标失败：' + err.message);
+    }
+  }, 'float4', '', true, tableChoices, '', '');
+}
+async function revertFieldFormula(index){
+  const item = cmp.items[index];
+  if (!item || item.type !== 'builtin') return;
+  try{
+    const res = await fetch('/api/field-formulas?table=' + encodeURIComponent(item.table || cmp.table) +
+      '&field=' + encodeURIComponent(item.field), { method: 'DELETE' });
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.error || '还原失败');
+    await loadMetrics();
+    renderCmpLibrary();
+    renderCmpSelected();
+    schedulePreview();
+  }catch(err){
+    showError('还原失败：' + err.message);
+  }
+}
+function renderCmpSelected(){
+  const box = $('cmpSelected');
+  $('cmpCount').textContent = cmp.items.length;
+  if (!cmp.items.length){
+    box.innerHTML = '<div class="hint" style="padding:6px;">从左侧勾选指标后会出现在这里</div>';
+    return;
+  }
+  box.innerHTML = cmp.items.map((item, index) => {
+    const fml = itemFormula(item);
+    const override = item.type === 'builtin' ? fieldOverride(item.table || cmp.table, item.field) : null;
+    const tblLabel = (item.type === 'builtin' && cmp.tables.size > 1) ? ' · ' + tableShort(item.table || cmp.table) : '';
+    const resetBtn = override
+      ? `<button type="button" class="ghost" data-freset="${index}" title="还原为默认 SUM(字段)">还原</button>` : '';
+    // 每行单独的聚合函数选择：内置指标可选 SUM/AVG/MAX/MIN/COUNT；自定义指标不显示
+    const aggOpts = ['SUM', 'AVG', 'MAX', 'MIN', 'COUNT'];
+    const aggSel = item.type === 'builtin'
+      ? `<select class="item-agg" data-index="${index}" ${override ? 'disabled' : ''} title="${override ? '该字段已设自定义公式，点「还原」后可改聚合方式' : '聚合方式（每行单独选择）'}">${aggOpts.map((a) => `<option value="${a}" ${(item.agg || 'SUM') === a ? 'selected' : ''}>${a}</option>`).join('')}</select>`
+      : '<span class="tag custom">自定义</span>';
+    const fmlCell = item.type === 'custom'
+      ? `<div class="fml-custom" data-index="${index}" title="${esc(fml)}"><span class="fml-sum">${esc(fml)}</span><button type="button" class="ghost" data-edit="${index}" title="编辑自定义指标（名称 / 数据表 / 公式）">编辑</button></div>`
+      : `<div class="fml-custom" data-index="${index}" title="${esc(fml)}"><span class="fml-sum">${esc(fml)}</span><button type="button" class="ghost" data-fbuild="${index}">组合…</button>${resetBtn}</div>`;
+    return `
+    <div class="sel-item" draggable="true" data-index="${index}">
+      ${aggSel}
+      <span class="nm" title="${esc(itemLabel(item) + tblLabel)}">
+        ${esc(itemLabel(item))}${tblLabel ? `<span class="tbl">${esc(tblLabel)}</span>` : ''}
+      </span>
+      ${fmlCell}
+      <input type="text" class="grp" data-index="${index}" value="${esc(item.group || '')}" placeholder="分组" title="分组名称（用于表头合并）"/>
+      <button type="button" class="ghost" data-act="up" data-index="${index}" title="上移">▲</button>
+      <button type="button" class="ghost" data-act="down" data-index="${index}" title="下移">▼</button>
+      <button type="button" class="ghost" data-act="del" data-index="${index}" title="移除">×</button>
+    </div>`;
+  }).join('');
+
+  // 每行聚合函数变更：只影响当前行，同时作为后续新增指标的默认函数
+  box.querySelectorAll('.item-agg').forEach((sel) => {
+    sel.onchange = () => {
+      const idx = Number(sel.dataset.index);
+      cmp.items[idx].agg = sel.value;
+      cmp.defaultAgg = sel.value;
+      renderCmpSelected();
+      schedulePreview();
+    };
+  });
+
+  box.querySelectorAll('.grp').forEach((input) => {
+    input.onchange = () => {
+      cmp.items[Number(input.dataset.index)].group = input.value.trim();
+      schedulePreview();
+    };
+  });
+  box.querySelectorAll('[data-fbuild]').forEach((btn) => {
+    btn.onclick = () => openItemBuilder(Number(btn.dataset.fbuild));
+  });
+  box.querySelectorAll('[data-edit]').forEach((btn) => {
+    btn.onclick = () => editCustomMetric(Number(btn.dataset.edit));
+  });
+  box.querySelectorAll('[data-freset]').forEach((btn) => {
+    btn.onclick = () => revertFieldFormula(Number(btn.dataset.freset));
+  });
+  box.querySelectorAll('button[data-act]').forEach((button) => {
+    button.onclick = () => {
+      const index = Number(button.dataset.index);
+      const act = button.dataset.act;
+      if (act === 'del'){
+        cmp.items.splice(index, 1);
+        renderCmpLibrary();
+      }else if (act === 'up' && index > 0){
+        [cmp.items[index - 1], cmp.items[index]] = [cmp.items[index], cmp.items[index - 1]];
+      }else if (act === 'down' && index < cmp.items.length - 1){
+        [cmp.items[index + 1], cmp.items[index]] = [cmp.items[index], cmp.items[index + 1]];
+      }
+      renderCmpSelected();
+      schedulePreview();
+    };
+  });
+  // 拖拽排序
+  let dragIndex = null;
+  box.querySelectorAll('.sel-item').forEach((row) => {
+    row.ondragstart = (event) => {
+      dragIndex = Number(row.dataset.index);
+      event.dataTransfer.effectAllowed = 'move';
+    };
+    row.ondragover = (event) => { event.preventDefault(); row.classList.add('drag-over'); };
+    row.ondragleave = () => row.classList.remove('drag-over');
+    row.ondrop = (event) => {
+      event.preventDefault();
+      row.classList.remove('drag-over');
+      const target = Number(row.dataset.index);
+      if (dragIndex === null || dragIndex === target) return;
+      const moved = cmp.items.splice(dragIndex, 1)[0];
+      cmp.items.splice(target, 0, moved);
+      dragIndex = null;
+      renderCmpSelected();
+      schedulePreview();
+    };
+  });
+}
+function schedulePreview(){
+  // 不再自动查询：只提示条件已变更，等用户点「立即预览」再执行
+  clearTimeout(cmp.timer);
+  $('cmpHint').textContent = '条件已变更，点击「立即预览」执行查询';
+}
+async function previewCompose(note){
+  clearTimeout(cmp.timer);
+  if (typeof note !== 'string') note = '';
+  if (!cmp.table) return;
+  if (!cmp.dims.length){ $('cmpHint').textContent = '请至少勾选一个维度列'; return; }
+  if (!cmp.items.length){ $('cmpHint').textContent = '请至少选择一个指标'; $('cmpPreviewBox').classList.add('hidden'); return; }
+  if (!$('cmpStart').value || !$('cmpEnd').value){ $('cmpHint').textContent = '请选择开始/结束日期'; return; }
+  setCmpColsCollapsed(true);   // 预览时收起指标库，把高度让给结果表
+  const rows = Math.max(1, Math.min(500, parseInt($('cmpPreviewRows').value, 10) || 20));
+  $('cmpPreviewRows').value = rows;
+  cmp.previewRows = rows;
+  $('cmpHint').textContent = '预览中…';
+  try{
+    const res = await fetch('/api/metrics/preview', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(cmpPayload(rows))
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.error || ('预览失败 HTTP ' + res.status));
+    renderCmpPreview(data);
+    $('cmpHint').textContent = (note ? note + '　|　' : '') + '已更新（前 ' + rows + ' 行）';
+  }catch(err){
+    setCmpColsCollapsed(false);
+    $('cmpHint').textContent = '预览失败：' + err.message;
+    showError('组合预览失败：' + err.message);
+  }
+}
+function renderCmpPreview(data){
+  const columns = data.columns || [];
+  const groups = data.groups || [];
+  const rows = data.rows || [];
+  const table = $('cmpPreviewTable');
+  const hasGroup = groups.some((g) => g);
+  const thCell = (idx, label, extra) => `<th${extra || ''} data-col="${idx}">${esc(label)}<span class="col-resizer" data-col="${idx}" title="拖动调整列宽"></span></th>`;
+  let html = '';
+  if (hasGroup){
+    let head1 = '', head2 = '', i = 0;
+    while (i < columns.length){
+      const group = groups[i] || '';
+      if (!group){
+        head1 += thCell(i, columns[i], ' rowspan="2"');
+        i += 1;
+        continue;
+      }
+      let span = 1;
+      while (i + span < columns.length && groups[i + span] === group) span += 1;
+      head1 += `<th colspan="${span}" style="text-align:center;">${esc(group)}</th>`;
+      for (let k = 0; k < span; k += 1) head2 += thCell(i + k, columns[i + k]);
+      i += span;
+    }
+    html = `<tr>${head1}</tr><tr>${head2}</tr>`;
+  }else{
+    html = '<tr>' + columns.map((c, idx) => thCell(idx, c)).join('') + '</tr>';
+  }
+  table.querySelector('thead').innerHTML = html;
+  table.querySelector('tbody').innerHTML = rows.map(
+    (row) => '<tr>' + row.map((v) => `<td>${esc(fmt(v))}</td>`).join('') + '</tr>'
+  ).join('') || `<tr><td colspan="${columns.length || 1}" class="hint">该条件下没有数据</td></tr>`;
+  applyCmpColWidths(columns);
+  setupCmpColResize(columns);
+  lockPreviewDims(cmp.dims.length);
+  $('cmpSql').textContent = data.sql || '';
+  $('cmpPreviewBox').classList.remove('hidden');
+  $('cmpPreviewStatus').innerHTML = `预览 <b>${data.row_count}</b> 行 / ${columns.length} 列，耗时 <b>${(data.elapsed_ms/1000).toFixed(2)}</b> 秒`
+    + (data.truncated ? ' <span style="color:#b45309">（仅显示前 ' + (cmp.previewRows || 20) + ' 行，导出可拿全量）</span>' : '');
+}
+// 预览表列宽：按列名记住用户拖动后的宽度，并应用到表头/表体（用 colgroup 固定布局）
+function applyCmpColWidths(columns){
+  const table = $('cmpPreviewTable');
+  const old = table.querySelector('colgroup');
+  if (old) old.remove();
+  table.classList.remove('col-fixed');
+  table.style.width = '';
+  if (!cmp.colWidths) cmp.colWidths = {};
+  const widths = columns.map((c) => cmp.colWidths[c]);
+  if (!widths.some((w) => w)) return;
+  const cg = document.createElement('colgroup');
+  let total = 0, allSet = true;
+  columns.forEach((c) => {
+    const col = document.createElement('col');
+    const w = cmp.colWidths[c];
+    if (w){ col.style.width = w + 'px'; total += w; } else { allSet = false; }
+    cg.appendChild(col);
+  });
+  table.insertBefore(cg, table.firstChild);
+  if (allSet){
+    table.style.width = total + 'px';
+    table.classList.add('col-fixed');
+  }
+}
+// 任意列宽拖动：按下表头右边缘拖拽，实时调整当前列宽度（最小 48px），其他列保持不动
+function setupCmpColResize(columns){
+  const table = $('cmpPreviewTable');
+  table.querySelectorAll('th .col-resizer').forEach((handle) => {
+    handle.onmousedown = (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const colIndex = Number(handle.dataset.col);
+      const label = columns[colIndex];
+      if (!label) return;
+      const firstRow = table.querySelector('tbody tr');
+      if (!firstRow || firstRow.children.length !== columns.length) return;   // 无数据行不处理
+      if (!cmp.colWidths) cmp.colWidths = {};
+      // 首次拖动：先记录所有列的当前实际宽度，避免其余列因切换固定布局而跳动
+      columns.forEach((c, i) => {
+        if (!cmp.colWidths[c]){
+          const w = firstRow.children[i].getBoundingClientRect().width;
+          if (w) cmp.colWidths[c] = Math.round(w * 100) / 100;
+        }
+      });
+      const startX = event.clientX;
+      const startW = cmp.colWidths[label] || firstRow.children[colIndex].getBoundingClientRect().width;
+      cmp.colWidths[label] = startW;
+      applyCmpColWidths(columns);
+      lockPreviewDims(cmp.dims.length);
+      document.body.classList.add('col-resizing');
+      const colEls = table.querySelectorAll('colgroup col');
+      const move = (ev) => {
+        const w = Math.max(48, Math.round((startW + ev.clientX - startX) * 100) / 100);
+        cmp.colWidths[label] = w;
+        const col = colEls[colIndex];
+        if (col) col.style.width = w + 'px';
+        let total = 0;
+        columns.forEach((c) => { total += (cmp.colWidths[c] || 0); });
+        table.style.width = total + 'px';
+        lockPreviewDims(cmp.dims.length);
+      };
+      const up = () => {
+        document.body.classList.remove('col-resizing');
+        document.removeEventListener('mousemove', move);
+        document.removeEventListener('mouseup', up);
+      };
+      document.addEventListener('mousemove', move);
+      document.addEventListener('mouseup', up);
+    };
+  });
+}
+// 锁定预览结果的前 N 列（维度列）：按实际列宽累加 left 偏移，横向滚动时保持可见
+function lockPreviewDims(dimCount){
+  const table = $('cmpPreviewTable');
+  const rows = table.querySelectorAll('tbody tr');
+  const firstRow = rows[0];
+  if (!firstRow || !firstRow.children.length) return;
+  if (firstRow.children.length === 1 && firstRow.children[0].colSpan > 1) return;  // 空数据行
+  const n = Math.max(0, Math.min(dimCount || 0, firstRow.children.length));
+  const headRow = table.querySelector('thead tr');
+  const headCells = headRow ? headRow.children : [];
+  let left = 0;
+  for (let i = 0; i < n; i += 1){
+    const cell = firstRow.children[i];
+    const width = cell.getBoundingClientRect().width;
+    const isLast = i === n - 1;
+    const mark = (el) => {
+      if (!el) return;
+      el.classList.add('dim-lock');
+      if (isLast) el.classList.add('dim-last');
+      el.style.left = left + 'px';
+    };
+    mark(cell);
+    mark(headCells[i]);
+    rows.forEach((tr) => mark(tr.children[i]));
+    left += width;
+  }
+}
+async function saveComposeTemplate(){
+  const name = $('cmpTplName').value.trim();
+  if (!name){ showError('请先填写方案名称'); return; }
+  if (!cmp.items.length){ showError('请至少选择一个指标后再保存'); return; }
+  // 编辑态：直接更新原方案（支持改名）
+  if (cmp.editTplId){
+    await updateTemplate(cmp.editTplId, name);
+    return;
+  }
+  const exist = cmp.templates.find((t) => t.name === name);
+  if (exist){
+    if (!confirm('已存在同名方案「' + name + '」，是否覆盖更新？')) return;
+    await updateTemplate(exist.id, name);
+    $('cmpTplName').value = '';
+    return;
+  }
+  try{
+    const config = cmpPayload(20);
+    delete config.mode;
+    delete config.limit;
+    const res = await fetch('/api/templates', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ name, config })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.error || '保存失败');
+    $('cmpHint').textContent = '方案「' + name + '」已保存';
+    $('cmpTplName').value = '';
+    await loadMetrics();
+  }catch(err){
+    showError('保存方案失败：' + err.message);
+  }
+}
+async function editTemplate(id){
+  const tpl = cmp.templates.find((t) => t.id === id);
+  if (!tpl) return;
+  $('tplBox').open = false;
+  await loadTemplate(id);
+  cmp.editTplId = id;
+  $('cmpTplName').value = tpl.name;
+  $('btnCmpSave').textContent = '保存修改';
+  $('cmpHint').textContent = '正在编辑方案「' + tpl.name + '」：可改名称 / 指标 / 维度，改完点「保存修改」';
+}
+async function updateTemplate(id, name){
+  if (!cmp.items.length){ showError('请至少选择一个指标后再更新'); return; }
+  try{
+    const config = cmpPayload(20);
+    delete config.mode;
+    delete config.limit;
+    const res = await fetch('/api/templates/' + encodeURIComponent(id), {
+      method:'PUT', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ name, config })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.error || '更新失败');
+    cmp.editTplId = null;
+    $('btnCmpSave').textContent = '保存为方案';
+    $('cmpHint').textContent = '方案「' + name + '」已更新（' + new Date().toLocaleTimeString() + '）';
+    await loadMetrics();
+  }catch(err){
+    showError('更新方案失败：' + err.message);
+  }
+}
+function renderTemplates(){
+  $('tplCount').textContent = cmp.templates.length;
+  const box = $('tplList');
+  if (!cmp.templates.length){
+    box.innerHTML = '<span class="hint">还没有保存过方案，配置好指标后点「保存为方案」</span>';
+    return;
+  }
+  box.innerHTML = cmp.templates.map((t) => `
+    <div class="tpl-row">
+      <a href="javascript:void(0)" class="tpl-name" data-load="${esc(t.id)}" title="载入该方案">${esc(t.name)}</a>
+      <button type="button" class="ghost" data-edit="${esc(t.id)}" title="载入并编辑该方案（改名 / 改指标）">编辑</button>
+      <button type="button" class="ghost" data-del="${esc(t.id)}" title="删除该方案">×</button>
+    </div>`).join('');
+  box.querySelectorAll('[data-load]').forEach((link) => {
+    link.onclick = () => { $('tplBox').open = false; loadTemplate(link.dataset.load); };
+  });
+  box.querySelectorAll('[data-edit]').forEach((btn) => {
+    btn.onclick = (e) => { e.stopPropagation(); editTemplate(btn.dataset.edit); };
+  });
+  box.querySelectorAll('[data-del]').forEach((btn) => {
+    btn.onclick = async () => {
+      if (!confirm('确定删除该方案？')) return;
+      const res = await fetch('/api/templates/' + encodeURIComponent(btn.dataset.del), { method:'DELETE' });
+      const data = await res.json();
+      if (!data.ok){ showError(data.error || '删除失败'); return; }
+      await loadMetrics();
+    };
+  });
+}
+async function loadTemplate(id){
+  const template = cmp.templates.find((t) => t.id === id);
+  if (!template) return;
+  cmp.editTplId = null;
+  $('btnCmpSave').textContent = '保存为方案';
+  const config = template.config || {};
+  $('cmpStart').value = config.start || $('cmpStart').value;
+  $('cmpEnd').value = config.end || $('cmpEnd').value;
+  $('cmpIds').value = config.ids || '';
+  // 恢复地市选择：优先 config.cities，其次旧版 config.city，否则全选
+  const allCities = state.meta?.cities || [];
+  if (Array.isArray(config.cities) && config.cities.length){
+    cmp.cities = new Set(config.cities.filter((c) => allCities.includes(c)));
+  }else if (config.city){
+    cmp.cities = new Set([config.city]);
+  }else{
+    cmp.cities = new Set(allCities);
+  }
+  renderCityChips();
+  const known = new Set((state.meta?.tables || []).map((t) => t.name));
+  const names = (Array.isArray(config.tables) ? config.tables : [config.table]).filter((n) => known.has(n));
+  cmp.tables = new Set(names.length ? names : [config.table]);
+  renderTableDd();
+  await reloadTables({ dims: config.dims || [], items: config.items || [] },
+    '已加载方案：' + template.name);
+}
+async function cmpExport(format){
+  if (!cmp.items.length || !cmp.dims.length){ showError('请先选择维度与指标'); return; }
+  setBusy(true, '正在生成 ' + (format === 'csv' ? 'CSV' : 'Excel') + ' 文件…');
+  try{
+    const res = await fetch('/api/export', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(Object.assign(cmpPayload(5000), { format }))
+    });
+    if (!res.ok){
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || ('导出失败 HTTP ' + res.status));
+    }
+    const blob = await res.blob();
+    const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url; link.download = '组合结果_' + stamp + '.' + format;
+    document.body.appendChild(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    $('cmpHint').textContent = '已导出 ' + (res.headers.get('X-Row-Count') || '?') + ' 行';
+  }catch(err){
+    showError('导出失败：' + err.message);
+  }finally{
+    setBusy(false);
+  }
+}
+
+/* ---------------- 事件绑定 ---------------- */
+// 预览结果区：单击某一行，高亮切换到当前行（单选，只保留当前行深色；再点当前行取消）
+(function(){
+  const box = $('cmpPreviewBox');
+  if (!box) return;
+  box.addEventListener('click', function(e){
+    const tr = e.target.closest ? e.target.closest('#cmpPreviewTable tbody tr') : null;
+    if (!tr || !box.contains(tr)) return;      // 仅响应预览表格数据行的点击
+    if (tr.querySelector('td[colspan]')) return;   // 空数据提示行不处理
+    e.stopPropagation();                       // 阻止冒泡，避免触发外层元素的事件
+    // 其他行自动恢复浅色，深色状态切换到当前行
+    tr.parentElement.querySelectorAll('tr.row-dark').forEach((r) => {
+      if (r !== tr) r.classList.remove('row-dark');
+    });
+    tr.classList.toggle('row-dark');           // 状态切换，无过渡延迟
+  });
+})();
+// 小区选择弹窗：预设报表 / 明细查询 / 自由组合共用，页面加载即绑定（不依赖切到自由组合页签）
+$('btnTablePickCells').onclick = openTableCellPicker;
+$('cellPickerCancel').onclick = closeCellPicker;
+$('cellPickerApply').onclick = applyCellPicker;
+$('cellPickerAll').onclick = () => {
+  if (!cmp.cellOptions.length) return;   // 只对当前搜索结果全选
+  cmp.cellOptions.forEach((v) => cmp.cellSelected.add(v));
+  renderCellPickerList();
+};
+$('cellPickerNone').onclick = () => { cmp.cellSelected = new Set(); renderCellPickerList(); };
+// 搜索框：输入后防抖搜索，回车立即搜索
+$('cellPickerSearch').oninput = () => {
+  clearTimeout(cellPickerTimer);
+  cellPickerTimer = setTimeout(searchCellPicker, 350);
+};
+$('cellPickerSearch').onkeydown = (e) => {
+  if (e.key === 'Enter'){ e.preventDefault(); clearTimeout(cellPickerTimer); searchCellPicker(); }
+};
+document.querySelectorAll('.tab').forEach((tab) => {
+  tab.onclick = () => {
+    document.querySelectorAll('.tab').forEach((t) => t.classList.remove('active'));
+    tab.classList.add('active');
+    state.mode = tab.dataset.mode;
+    $('presetPanel').classList.toggle('hidden', state.mode !== 'preset');
+    $('tablePanel').classList.toggle('hidden', state.mode !== 'table');
+    $('importPanel').classList.toggle('hidden', state.mode !== 'import');
+    $('composePanel').classList.toggle('hidden', state.mode !== 'compose');
+    document.body.classList.toggle('mode-compose', state.mode === 'compose');
+    // 自由组合有自己的结果区，隐藏主结果卡片
+    $('resultCard').classList.toggle('hidden', state.mode === 'compose');
+    $('queryActions').classList.toggle('hidden', state.mode === 'import' || state.mode === 'compose');
+    if (state.mode === 'compose') initCompose();
+  };
+});
+$('btnQuery').onclick = runQuery;
+$('btnCsv').onclick = () => runExport('csv');
+$('btnXlsx').onclick = () => runExport('xlsx');
+$('colSearch').oninput = () => renderColList();
+$('btnClearCols').onclick = () => { currentSelection().clear(); renderColList(); };
+$('btnScan').onclick = scanImportFiles;
+$('btnImport').onclick = runImport;
+$('btnRefreshDims').onclick = runRefreshDims;
+$('btnPickFolder').onclick = () => pickPath('folder');
+$('btnPickFiles').onclick = () => pickPath('files');
+$('btnClearFiles').onclick = () => {
+  state.pickedFiles = [];
+  renderFileChips();
+  $('pickStatus').textContent = '已清空文件清单，改为按文件夹扫描';
+};
+$('btnCmpPreview').onclick = previewCompose;
+// 收起 / 展开指标库区域：收起后点一下即可展开
+function setCmpColsCollapsed(collapsed){
+  $('cmpTop').classList.toggle('cmp-cols-collapsed', collapsed);
+  $('cmpCols').classList.toggle('collapsed', collapsed);
+}
+$('cmpCols').addEventListener('click', () => {
+  if ($('cmpCols').classList.contains('collapsed')) setCmpColsCollapsed(false);
+});
+// 窗口尺寸变化后重新计算维度列锁定偏移（列宽会变）
+window.addEventListener('resize', () => {
+  if (!$('cmpPreviewBox').classList.contains('hidden')) lockPreviewDims(cmp.dims.length);
+});
+// 「导出」按钮：点击后先选择导出格式（CSV / XLSX），再执行导出
+function toggleCmpExportMenu(show){
+  const menu = $('cmpExportMenu');
+  const open = show === undefined ? menu.classList.contains('hidden') : show;
+  menu.classList.toggle('hidden', !open);
+  $('cmpExportDd').classList.toggle('open', open);
+}
+$('btnCmpExport').onclick = (e) => {
+  e.stopPropagation();
+  toggleCmpExportMenu();
+};
+$('cmpExportMenu').querySelectorAll('button').forEach((btn) => {
+  btn.onclick = (e) => {
+    e.stopPropagation();
+    toggleCmpExportMenu(false);
+    cmpExport(btn.dataset.format);
+  };
+});
+document.addEventListener('click', () => toggleCmpExportMenu(false));
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') toggleCmpExportMenu(false);
+});$('btnCmpSave').onclick = saveComposeTemplate;
+$('btnCmpClear').onclick = () => {
+  cmp.items = [];
+  renderCmpSelected();
+  renderCmpLibrary();
+  $('cmpHint').textContent = '已清空已选指标';
+};
+$('btnCmpCustom').onclick = createCustomMetric;
+['cmpStart', 'cmpEnd', 'cmpIds'].forEach((id) => {
+  const el = $(id);
+  if (el) el.onchange = schedulePreview;
+});
+
+loadMeta();
+</script>
+</body>
+</html>

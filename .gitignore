@@ -1,0 +1,13 @@
+# Python 缓存
+__pycache__/
+*.pyc
+*.pyo
+
+# 本地运行产物
+*.log
+.screenshots/
+*.tmp
+
+# 本地自定义指标 / 组合方案数据（每台机器各自维护，不入库）
+metrics_store.json
+metrics_store.json.tmp
